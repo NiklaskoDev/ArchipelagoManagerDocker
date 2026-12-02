@@ -1575,7 +1575,8 @@
   "Players can no longer connect until it is started again.": "Spieler können sich nicht mehr verbinden, bis er wieder gestartet wird.",
   "{n} player is connected. Stopping and restarting wait until nobody is.": "{n} Spieler ist verbunden. Stoppen und Neustarten warten, bis niemand mehr verbunden ist.",
   "{n} players are connected. Stopping and restarting wait until nobody is.": "{n} Spieler sind verbunden. Stoppen und Neustarten warten, bis niemand mehr verbunden ist.",
-  "{n} of {total}": "{n} von {total}"
+  "{n} of {total}": "{n} von {total}",
+  "You have no configs of your own. Tick “Show everyone's configs” to choose from the others'.": "Du hast keine eigenen Configs. Hake „Configs von allen anzeigen“ an, um aus denen der anderen zu wählen."
  },
  "server": {
   " (line {0})": " (Zeile {0})",

@@ -59,6 +59,20 @@ export default async function render({ root, cleanup, isCurrent, query }) {
   const groupOf = (c) => (c.games.length === 1 ? c.games[0] : SEVERAL);
   // whose config it is: everyone's for an administrator; for a player, once a friend's config is among theirs
   const me = state.user.id;
+  // An administrator can leave out everyone else's configs (kept in this browser). Ones already chosen stay in the list,
+  // so nothing that is generated is out of sight.
+  const EVERYONE_KEY = "apm-generate-everyone";
+  let everyone = true;
+  try { everyone = localStorage.getItem(EVERYONE_KEY) !== "no"; } catch { /* private mode: everyone's, as by default */ }
+  const everyoneToggle = admin ? checkbox(t("Show everyone's configs"), everyone) : null;
+  if (everyoneToggle) {
+    everyoneToggle.input.onchange = () => {
+      everyone = everyoneToggle.input.checked;
+      try { localStorage.setItem(EVERYONE_KEY, everyone ? "yes" : "no"); } catch { /* kept for this visit only */ }
+      drawRows();
+    };
+  }
+  const listed = (c) => !admin || everyone || c.user_id === me || selected.has(c.id);
   const withOwners = () => admin || configs.some((c) => c.user_id !== me);
   const ownerCell = (c) => h("td", {}, c.user_id === me ? h("span", { class: "muted" }, t("you")) : c.owner);
   function drawRows() {
@@ -67,6 +81,7 @@ export default async function render({ root, cleanup, isCurrent, query }) {
     groupSyncs.length = 0;
     const groups = new Map();
     for (const c of configs) {
+      if (!listed(c)) continue;
       const hay = `${c.name} ${c.owner ?? ""} ${c.player_names.join(" ")} ${c.games.join(" ")}`.toLowerCase();
       if (q && !hay.includes(q)) continue;
       if (!groups.has(groupOf(c))) groups.set(groupOf(c), []);
@@ -74,7 +89,8 @@ export default async function render({ root, cleanup, isCurrent, query }) {
     }
     const games = [...groups.keys()].sort((a, b) => (a === SEVERAL) - (b === SEVERAL) || a.localeCompare(b));
     clear(groupsHost).append(games.length ? games.map((game) => configGroup(game, groups.get(game), !!q))
-      : h("p", { class: "muted list-none" }, t("Nothing matches.")));
+      : h("p", { class: "muted list-none" }, !q && !configs.some(listed)
+        ? t("You have no configs of your own. Tick “Show everyone's configs” to choose from the others'.") : t("Nothing matches.")));
   }
 
   function configGroup(game, list, filtering) {
@@ -235,7 +251,8 @@ export default async function render({ root, cleanup, isCurrent, query }) {
       limitsNote,
       missingHost,
       h("div", { class: "card flush" },
-        h("div", { class: "row spread", style: { padding: "14px 16px" } }, h("div", { class: "grow" }, filter), countLabel),
+        h("div", { class: "row spread", style: { padding: "14px 16px" } },
+          h("div", { class: "grow", style: { minWidth: "200px" } }, filter), everyoneToggle, countLabel),
         groupsHost,
         admin ? null : h("p", { class: "muted small list-none" }, configs.some((c) => c.user_id !== me)
           ? t("Picking a friend's config puts them in the game: it shows up under their games.")
