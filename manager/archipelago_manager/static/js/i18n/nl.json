@@ -1576,7 +1576,18 @@
   "{n} player is connected. Stopping and restarting wait until nobody is.": "{n} speler is verbonden. Stoppen en herstarten wachten tot niemand meer verbonden is.",
   "{n} players are connected. Stopping and restarting wait until nobody is.": "{n} spelers zijn verbonden. Stoppen en herstarten wachten tot niemand meer verbonden is.",
   "{n} of {total}": "{n} van {total}",
-  "You have no configs of your own. Tick “Show everyone's configs” to choose from the others'.": "Je hebt geen eigen configs. Vink ‘Configs van iedereen tonen’ aan om uit die van de anderen te kiezen."
+  "You have no configs of your own. Tick “Show everyone's configs” to choose from the others'.": "Je hebt geen eigen configs. Vink ‘Configs van iedereen tonen’ aan om uit die van de anderen te kiezen.",
+  "Received": "Ontvangen",
+  "Newest first": "Nieuwste eerst",
+  "Oldest first": "Oudste eerst",
+  "Name, A to Z": "Naam, A tot Z",
+  "Name, Z to A": "Naam, Z tot A",
+  "Most first": "Meeste eerst",
+  "Fewest first": "Minste eerst",
+  "Order": "Volgorde",
+  "new": "nieuw",
+  "{n} new": "{n} nieuw",
+  "1 new": "1 nieuw"
  },
  "server": {
   " (line {0})": " (regel {0})",

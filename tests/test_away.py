@@ -6,7 +6,7 @@ import time
 
 import pytest
 
-from helpers import APClient, make_game, wait_for, wait_state
+from helpers import APClient, make_game, save_now, wait_for, wait_state
 
 pytestmark = pytest.mark.ap
 
@@ -141,4 +141,46 @@ def test_players_say_how_they_are_doing(ap_server, admin, make_user, discord):
         # nor can anyone say anything for a slot nobody owns, but an administrator
         assert set_status(bob, gid, slots["Helper"], "playing").status_code == 403
     finally:
+        admin.delete(f"/api/games/{gid}")
+
+
+def test_the_tracker_says_when_each_item_came_and_which_are_new(ap_server, admin, make_user):
+    """The tracker gives each received item the time it was sent (from the activity feed), and its player, back from
+    being away, the time since when an item is new to them: where the summary of the visit starts."""
+    _ann_name, ann = make_user("ann")
+    gid, _job = make_game(admin, names=("Homer", "Rover"), owners={"Homer": ann})
+    slots = {s["name"]: s["slot"] for s in admin.get(f"/api/games/{gid}").json()["slots"]}
+    url = f"/api/games/{gid}/slots/{slots['Homer']}/tracker"
+    try:
+        visit(ann, gid)
+        assert ann.get(url).json()["new_since"] is None  # here just now: nothing is new
+        admin.post(f"/api/games/{gid}/start")
+        port = wait_state(admin, gid, "running")["port"]
+        started = time.time()
+        with APClient(port, "Rover", "APQuest") as client:
+            client.check(len(client.missing))  # everything in Rover's world, some of it for Homer
+            time.sleep(1.5)
+        admin.post(f"/api/games/{gid}/command", json={"command": "/send Homer Map Width"})
+        sent = wait_for(lambda: {(e["finder"], e["location"]): e["at"]
+                                 for e in admin.get(f"/api/games/{gid}/activity").json()["entries"]
+                                 if e["kind"] == "item" and e["receiver"] == "Homer"}, timeout=20, message="items for Homer")
+        save_now(admin, gid)
+
+        items = ann.get(url).json()["items"]
+        from_rover = [i for i in items if i["from"] == "Rover"]
+        assert from_rover and all(i["at"] == sent[i["from"], i["location"]] and i["at"] >= started - 1 for i in from_rover)
+        assert [i["at"] for i in items if i["from"] == "Archipelago"] == [None]  # sent from the console: not in the feed
+
+        # away for an hour: what came since is new to ann; not to an administrator looking at her slot
+        away_for_an_hour(ap_server, gid, ann)
+        since = ann.get(url).json()["new_since"]
+        assert since and since < started and all(i["at"] > since for i in from_rover)
+        assert visit(ann, gid) is not None  # the page opens with the summary, which starts there too
+        assert ann.get(url).json()["new_since"] == since
+        assert admin.get(url).json()["new_since"] is None
+        # put away with the summary
+        visit(ann, gid, dismiss=True)
+        assert ann.get(url).json()["new_since"] is None
+    finally:
+        admin.post(f"/api/games/{gid}/stop")
         admin.delete(f"/api/games/{gid}")

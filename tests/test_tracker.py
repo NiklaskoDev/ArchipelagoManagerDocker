@@ -51,7 +51,9 @@ def test_a_slots_tracker(admin, make_user):
     checked = {loc["location"] for loc in tracker["locations"] if loc["checked"]}
     assert checked == {tile(first)}
     # an item sent from the console comes from Archipelago itself (without the flags the multiworld gave it)
-    assert {"item": "Map Width", "from": "Archipelago", "location": "Cheat Console", "flags": 0, "start": False} in tracker["items"]
+    # (the console's sending is not in the activity feed, so when it came is not known)
+    assert {"item": "Map Width", "from": "Archipelago", "location": "Cheat Console", "flags": 0, "start": False,
+            "at": None} in tracker["items"]
     hint = next(h for h in tracker["hints"] if h["location"] == tile(hinted))
     assert hint["finder"] == "Trax" and hint["in_my_world"] and not hint["found"]
     assert hint["receiver"] in ("Trax", "Quill") and hint["item"]

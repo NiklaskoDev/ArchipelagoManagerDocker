@@ -35,6 +35,12 @@ What players do in the web UI: their configs, their games and slots, the tracker
    is read from the server's save, so it can be up to a minute behind. A game with many locations lists them by place
    (the part of their names before " - " or a bracket), each place a box that opens, with how many are left of it;
    the filter opens the places it finds something in.
+   - **When items came:** *Received* says when the last one of each item arrived (point at it for the date and
+     time). Click a column's header to sort by it, and again to turn the order around; *Received* puts the newest
+     first. On a phone, pick the order in the list above the items. Your browser remembers the order. Back after a
+     while away, the items that came since your last visit are marked *new* (*1 new* when only some of them are) until
+     you put the summary at the top of the page away. Items from the starting inventory or sent from the server
+     console have no time, and neither do items received before this server hosted the game.
    - It also shows your hint points, what a hint costs, and how many hints they buy (or how many checks until the
      next one).
    - **Mark your hints**, as in Archipelago's own client: next to each hint for one of your items, choose *Priority*
