@@ -16,7 +16,8 @@ What players do in the web UI: their configs, their games and slots, the tracker
    **Games** with the server address, password, your slot name and your files. If the game allows it you can *claim*
    a slot yourself ("This is mine"). The search above the list finds a game by its name, its worlds or your slot name.
    - A game's page has three tabs. **Play**: *Connect* (the address, the password, and your slot with its files and
-     what you do with it), *Your tracker*, and *Chat and activity*. **Players**: everyone's slots, with their owner,
+     what you do with it; and the spectator page and its overlay for OBS, if the game has a spectator link, to pass on
+     or to put in your stream), *Your tracker*, and *Chat and activity*. **Players**: everyone's slots, with their owner,
      progress and status, and *Progress over time*. **Manage**, for whoever runs the game. The address keeps the tab,
      so a link or a reload opens the same one.
 3. Download your patch file(s), patch your game, and connect with the Archipelago client of your game. If the game is

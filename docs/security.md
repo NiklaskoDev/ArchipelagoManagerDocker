@@ -26,7 +26,8 @@
 - The console is for admins and the game's organizer only, and runs real server commands. Remote admin (`!admin`) is off
   unless you set a password.
 - A spectator link is a random 144-bit value; whoever has it sees the game's progress, never anything to connect with
-  or a user's name. Make a new link to end an old one.
+  or a user's name. Everyone who can see the game is shown the link (to pass it on), but only whoever runs the game
+  makes or ends it. Make a new link to end an old one.
 - Only admins upload base ROMs. A ROM is checked against the game's own checksums before it is kept, and is written only
   inside the data folder (or Archipelago's folder for user files), never where `host.yaml` might point elsewhere.
 - The text client speaks in a slot's name, so only the player who owns the slot can use it, admins included. The

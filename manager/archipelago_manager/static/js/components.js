@@ -51,6 +51,11 @@ export function copyButton(text, label = t("Copied")) {
     onclick: () => copyText(text, label) }, icon("copy", 14));
 }
 
+// A game's spectator page (spectate.py, watch.html), or its overlay for OBS, from the link's token
+export function watchUrl(token, overlay = false) {
+  return `${state.status?.site_url || location.origin}/watch.html#${token}${overlay ? "/overlay" : ""}`;
+}
+
 export function copyField(text) {
   return h("div", { class: "copyfield" }, h("code", { class: "mono" }, text), copyButton(text));
 }
