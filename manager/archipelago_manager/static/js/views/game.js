@@ -2,7 +2,7 @@ import { h, clear, icon, toast, action, confirmDialog, openModal, fmtBytes, fmtA
          toLocalInput, fromLocalInput, withNodes, setText, copyText } from "../util.js";
 import { api, get, post, patch, del, isAdmin, canGenerate, state } from "../api.js";
 import { stateBadge, badge, chips, progressBar, copyField, copyButton, controlButtons, banner, field, checkbox, select,
-         missingGamesPanel, isActive, serverOptionsForm, deliveryStatus, canLaunch, launchButton, watchUrl } from "../components.js";
+         missingGamesPanel, isActive, serverOptionsForm, deliveryStatus, canLaunch, launchButton, watchUrl, dropdown } from "../components.js";
 import { t, tServer, plural, lang, live } from "../i18n.js";
 import { textClientSection } from "../textclient.js";
 import { activitySection } from "../feed.js";
@@ -500,11 +500,10 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
     const FILTER_FROM = 8;
     const latest = (slot) => game.slots.find((s) => s.slot === slot) || slots.find((s) => s.slot === slot);
     const label = h("span", { class: "slot-pick-label" });
-    const button = h("button", { class: "btn slot-pick", type: "button", "aria-haspopup": "menu", "aria-expanded": "false" },
-      label, icon("expand", 14));
+    const button = h("button", { class: "btn slot-pick", type: "button" }, label, icon("expand", 14));
     const filter = h("input", { class: "input", type: "search", placeholder: t("Player or game…"), "aria-label": t("Find a slot") });
     const list = h("div", { class: "slot-menu-list" });
-    const menu = h("div", { class: "menu slot-menu", role: "menu", hidden: true },
+    const menu = h("div", { class: "menu slot-menu", role: "menu" },
       slots.length >= FILTER_FROM ? h("div", { class: "slot-menu-filter" }, filter) : null, list);
     const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" });
     const mixed = slots.some((s) => s.mine) && slots.some((s) => !s.mine);  // only then is "you" news
@@ -520,7 +519,7 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
       const on = s.slot === value;
       return h("button", { class: "menu-item slot-option", type: "button", role: "menuitemradio", "aria-checked": String(on),
         onclick: () => {
-          close();
+          wrap.close();
           button.focus();
           if (on) return;
           value = s.slot;
@@ -547,43 +546,24 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
         shown.length ? null : h("div", { class: "menu-note" }, t("Nothing matches.")));
     };
 
-    const close = () => {
-      if (menu.hidden) return;
-      menu.hidden = true;
-      button.setAttribute("aria-expanded", "false");
-      document.removeEventListener("click", close);
-    };
-    button.onclick = (e) => {
-      e.stopPropagation();
-      if (!menu.hidden) { close(); return; }
-      filter.value = "";
-      drawList();
-      menu.hidden = false;
-      button.setAttribute("aria-expanded", "true");
-      document.addEventListener("click", close);
-      if (slots.length >= FILTER_FROM) filter.focus();
-      else menu.querySelector("[aria-checked=true]")?.focus();
-      menu.querySelector("[aria-checked=true]")?.scrollIntoView({ block: "nearest" });
-    };
-    trackerStops.push(() => document.removeEventListener("click", close));
-    menu.addEventListener("click", (e) => e.stopPropagation());  // the filter, a heading: the list stays open
     filter.oninput = drawList;
-    const wrap = h("div", { class: "slot-pick-wrap" }, button, menu);
-    wrap.addEventListener("keydown", (e) => {
-      if (menu.hidden) return;
-      if (e.key === "Escape") { e.stopPropagation(); close(); button.focus(); return; }
-      if (e.key === "Enter" && e.target === filter) {  // the first that matches
-        e.preventDefault();
-        list.querySelector(".slot-option")?.click();
-        return;
-      }
-      if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
-      const items = [...list.querySelectorAll(".slot-option")];
-      const at = items.indexOf(document.activeElement);
-      const next = e.key === "ArrowDown" ? (at + 1) % items.length : at <= 0 ? items.length - 1 : at - 1;
-      items[next]?.focus();
+    filter.addEventListener("keydown", (e) => {  // Enter takes the first that matches
+      if (e.key !== "Enter") return;
       e.preventDefault();
+      list.querySelector(".slot-option")?.click();
     });
+    const wrap = dropdown(button, menu, {
+      onOpen: () => {
+        filter.value = "";
+        drawList();
+        if (slots.length >= FILTER_FROM) filter.focus();
+        else menu.querySelector("[aria-checked=true]")?.focus();
+        menu.querySelector("[aria-checked=true]")?.scrollIntoView({ block: "nearest" });
+      },
+      stretch: () => matchMedia("(max-width: 600px)").matches,
+    });
+    wrap.classList.add("slot-pick-wrap");
+    trackerStops.push(() => wrap.close());
     drawLabel();
     return wrap;
   }

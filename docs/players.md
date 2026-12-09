@@ -15,6 +15,7 @@ What players do in the web UI: their configs, their games and slots, the tracker
 2. When an admin generates a game with your config, or uploads a game with a slot of that name, it appears under
    **Games** with the server address, password, your slot name and your files. If the game allows it you can *claim*
    a slot yourself ("This is mine"). The search above the list finds a game by its name, its worlds or your slot name.
+   A game with many worlds shows the first six there (one missing on this server first); *+N more* shows the rest.
    - A game's page has three tabs. **Play**: *Connect* (the address, the password, and your slot with its files and
      what you do with it; and the spectator page and its overlay for OBS, if the game has a spectator link, to pass on
      or to put in your stream), *Your tracker*, and *Chat and activity*. **Players**: everyone's slots, with their owner,
@@ -30,7 +31,8 @@ What players do in the web UI: their configs, their games and slots, the tracker
      between that client and the Text Client. For all other games, such as those played through BizHawk or SNI, it
      opens the Text Client, connected to your slot, and you start the game's own client yourself. This is the
      Launcher's rule, the same for links from archipelago.gg. The button is on your game's card on the dashboard, in
-     the list of games and on the game page (under *Connect*), whenever the game's server is running.
+     the list of games and on the game page (under *Connect*), whenever the game's server is running. In the list it
+     is *Play*; with several slots of yours in the game, it asks which one.
 4. While you play, **Your tracker** on the game page shows the items you received (and from whom), the locations you
    still have to check, and your hints: where your items are, and which items of other players are in your world. It
    is read from the server's save, so it can be up to a minute behind. A game with many locations lists them by place
