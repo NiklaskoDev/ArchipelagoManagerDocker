@@ -33,9 +33,87 @@ export function gameChip(name, missing = false) {
     missing ? icon("alert", 12) : null, name);
 }
 
-export function chips(names, missing = []) {
+// Game names as chips. With `limit`, a long list shows that many (the ones this server is missing first, all of them) and
+// a chip that shows the rest; `open` and `onToggle` keep it open when the list is drawn anew.
+export function chips(names, missing = [], { limit = 0, open = false, onToggle = null } = {}) {
   if (!names.length) return h("span", { class: "muted" }, "—");
-  return h("span", { class: "chips" }, names.map((n) => gameChip(n, missing.includes(n))));
+  const first = Math.max(limit, names.filter((n) => missing.includes(n)).length);
+  if (!limit || names.length <= first + 1) {  // "+1 more" would take the room of the one it hides
+    return h("span", { class: "chips" }, names.map((n) => gameChip(n, missing.includes(n))));
+  }
+  const ordered = [...names.filter((n) => missing.includes(n)), ...names.filter((n) => !missing.includes(n))];
+  const host = h("span", { class: "chips" });
+  const draw = (all) => {
+    clear(host).append((all ? ordered : ordered.slice(0, first)).map((n) => gameChip(n, missing.includes(n))),
+      h("button", { class: "chip chip-more", type: "button", "aria-expanded": String(all), title: all ? null : ordered.slice(first).join(", "),
+        onclick: () => { draw(!all); onToggle?.(!all); } },
+      all ? t("Show fewer") : t("+{n} more", { n: ordered.length - first })));
+  };
+  draw(open);
+  return host;
+}
+
+// A button that opens a menu below it. A click elsewhere, a link in it or Escape closes it; the arrow keys move between
+// its entries (.menu-item). `onOpen` fills or focuses the menu as it opens. Returns both in a wrapper, with close().
+// The menu is fixed to the screen, so a card or a table that scrolls sideways doesn't cut it off: it hangs from the
+// button's right edge, opens upwards when there's more room there, and takes the button's width when `stretch()` says
+// so (a phone).
+export function dropdown(button, menu, { onOpen = null, stretch = null } = {}) {
+  const wrap = h("span", { class: "dropdown" }, button, menu);
+  menu.hidden = true;
+  button.setAttribute("aria-haspopup", "menu");
+  button.setAttribute("aria-expanded", "false");
+  const place = () => {
+    if (menu.hidden || !menu.isConnected) return;
+    const at = button.getBoundingClientRect();
+    const view = document.documentElement.clientWidth, gap = 6, edge = 8;
+    Object.assign(menu.style, { position: "fixed", right: "auto", bottom: "auto", maxHeight: "", width: stretch?.() ? `${at.width}px` : "" });
+    const width = menu.offsetWidth, height = menu.offsetHeight;
+    const left = stretch?.() ? at.left : at.right - width;
+    menu.style.left = `${Math.max(edge, Math.min(left, view - width - edge))}px`;
+    const below = innerHeight - at.bottom - gap - edge, above = at.top - gap - edge;
+    const up = height > below && above > below;
+    const room = up ? above : below;
+    if (height > room) menu.style.maxHeight = `${Math.max(room, 120)}px`;
+    menu.style.top = `${up ? at.top - gap - Math.min(height, room) : at.bottom + gap}px`;
+  };
+  const follow = (e) => { if (!menu.contains(e.target)) place(); };  // the page scrolls, not the list in the menu
+  const close = () => {
+    if (menu.hidden) return;
+    menu.hidden = true;
+    button.setAttribute("aria-expanded", "false");
+    document.removeEventListener("click", close);
+    removeEventListener("scroll", follow, true);
+    removeEventListener("resize", place);
+  };
+  button.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (!menu.hidden) { close(); return; }
+    menu.hidden = false;
+    place();
+    button.setAttribute("aria-expanded", "true");
+    document.addEventListener("click", close);
+    addEventListener("scroll", follow, true);
+    addEventListener("resize", place);
+    if (onOpen) onOpen();
+    else menu.querySelector(".menu-item")?.focus();
+    place();  // onOpen may have filled it
+  });
+  menu.addEventListener("click", (e) => {
+    e.stopPropagation();  // a filter or a heading in it: it stays open
+    if (e.target.closest("a.menu-item")) close();
+  });
+  wrap.addEventListener("keydown", (e) => {
+    if (menu.hidden) return;
+    if (e.key === "Escape") { e.stopPropagation(); close(); button.focus(); return; }
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    const items = [...menu.querySelectorAll(".menu-item")];
+    const at = items.indexOf(document.activeElement);
+    items[e.key === "ArrowDown" ? (at + 1) % items.length : at <= 0 ? items.length - 1 : at - 1]?.focus();
+    e.preventDefault();
+  });
+  wrap.close = close;
+  return wrap;
 }
 
 export function progressBar(value, total, { compact = false } = {}) {
@@ -491,12 +569,25 @@ export function launchButton(game, slot, { named = false } = {}) {
   icon("external", 14), named ? t("Play {slot}", { slot: slot.name }) : t("Open in Archipelago"));
 }
 
+// Opening the player's slots of a game in Archipelago from a list: a button for one slot, a menu of them for several
+export function playButton(game, slots) {
+  const title = (s) => t("Opens Archipelago's Launcher on this computer, connected to {slot}", { slot: s.name });
+  if (slots.length === 1) {
+    return h("a", { class: "btn sm", href: launchLink(game, slots[0]), title: title(slots[0]) }, icon("external", 14), t("Play"));
+  }
+  const menu = h("div", { class: "menu play-menu", role: "menu", "aria-label": t("Your slots") },
+    h("div", { class: "menu-note" }, t("Open in Archipelago")),
+    slots.map((s) => h("a", { class: "menu-item", role: "menuitem", href: launchLink(game, s), title: title(s) },
+      icon("external", 14), h("span", { class: "menu-item-text" }, h("span", { class: "slot-name" }, s.name), h("span", { class: "muted small" }, s.game)))));
+  return dropdown(h("button", { class: "btn sm", type: "button" }, icon("external", 14), t("Play"), icon("expand", 12)), menu);
+}
+
 export function gameCard(game, onUpdate) {
   return h("div", { class: "card game-card" },
     h("div", { class: "card-head" },
       h("div", { class: "stack tight" },
         h("h3", {}, h("a", { href: `#/games/${game.id}` }, game.name)),
-        chips(game.games, game.missing_games)),
+        chips(game.games, game.missing_games, { limit: 8 })),
       h("div", { class: "row" }, game.race_mode ? badge(t("Race"), "warn") : null, stateBadge(game.state))),
     game.error && game.state === "crashed" ? h("div", { class: "form-error" }, tServer(game.error)) : null,
     game.start && game.start.stage !== "started" ? h("div", { class: "row small" }, icon("calendar", 14),

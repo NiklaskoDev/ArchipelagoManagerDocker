@@ -1,7 +1,7 @@
 import { h, clear, icon, openModal, toast, action, setText } from "../util.js";
 import { api, get, post, del, isAdmin, isOrganizer } from "../api.js";
 import { pageHeader, empty, stateBadge, chips, badge, controlButtons, copyField, checkbox, field, promptMissingGames, apVersionField,
-  gamesTabs, canLaunch, launchButton, gameSelection, watchUrl } from "../components.js";
+  gamesTabs, canLaunch, playButton, gameSelection, watchUrl } from "../components.js";
 import { t, tServer, plural } from "../i18n.js";
 import { every } from "../live.js";
 
@@ -9,6 +9,7 @@ export default async function render({ root, cleanup, isCurrent }) {
   const admin = isAdmin();
   const organizer = isOrganizer();  // adds games
   let running = [], signature = "";
+  const openWorlds = new Set();  // the games whose whole list of worlds is shown, kept as the list is drawn anew
   // The parts of the page are shown and hidden rather than made anew, so the search keeps the focus while the list
   // changes underneath it.
   const emptyHost = h("div");
@@ -68,21 +69,25 @@ export default async function render({ root, cleanup, isCurrent }) {
     clear(listHost).append(list.length ? activeTable(list) : h("p", { class: "muted list-none" }, t("Nothing matches.")));
   }
 
+  // A row per game: its name, who has a slot and how many players; the server's state and address; its worlds (a few,
+  // the rest on demand); and what can be done with it. Few columns, so a game of many worlds stays readable.
   function activeTable(games) {
-    return h("div", { class: "table-wrap" }, h("table", { class: "table" },
-      h("thead", {}, h("tr", {}, selection.head(), [t("Game"), t("Status"), t("Server"), t("Players"), t("Worlds"), ""].map((text) => h("th", {}, text)))),
+    return h("div", { class: "table-wrap" }, h("table", { class: "table games-table" },
+      h("thead", {}, h("tr", {}, selection.head(), [t("Game"), t("Server"), t("Worlds"), ""].map((text) => h("th", {}, text)))),
       h("tbody", {}, games.map((g) => h("tr", {},
         selection.cell(g),
-        h("td", {}, h("a", { href: `#/games/${g.id}`, class: "slot-name" }, g.name),
+        h("td", { class: "game-cell" }, h("a", { href: `#/games/${g.id}`, class: "slot-name" }, g.name),
           g.race_mode ? [" ", badge(t("Race"), "warn")] : null,
           g.offered_slots.length ? [" ", badge(t("Slot offered"), "accent")] : null,
-          g.my_slots.length ? h("div", { class: "muted small" }, t("You: {names}", { names: g.my_slots.map((s) => s.name).join(", ") })) : null),
-        h("td", {}, stateBadge(g.state)),
-        h("td", {}, g.address ? copyField(g.address) : h("span", { class: "muted" }, t("no port"))),
-        h("td", {}, `${g.claimed_count} / ${g.player_count}`, h("div", { class: "muted small" }, t("with an owner"))),
-        h("td", {}, chips(g.games, g.missing_games)),
-        h("td", { class: "actions" }, h("div", { class: "row", style: { justifyContent: "flex-end" } },
-          canLaunch(g) ? g.my_slots.map((s) => launchButton(g, s, { named: g.my_slots.length > 1 })) : null,
+          g.my_slots.length ? h("div", { class: "muted small" }, t("You: {names}", { names: g.my_slots.map((s) => s.name).join(", ") })) : null,
+          h("div", { class: "muted small" }, g.claimed_count === g.player_count ? plural(g.player_count, "{n} player", "{n} players")
+            : plural(g.player_count, "{claimed} of {n} slot with an owner", "{claimed} of {n} slots with an owner", { claimed: g.claimed_count }))),
+        h("td", { class: "server-cell" }, h("div", { class: "stack tight" }, h("div", {}, stateBadge(g.state)),
+          g.address ? copyField(g.address) : h("span", { class: "muted small" }, t("no port")))),
+        h("td", { class: "worlds-cell" }, chips(g.games, g.missing_games, { limit: 6, open: openWorlds.has(g.id),
+          onToggle: (open) => (open ? openWorlds.add(g.id) : openWorlds.delete(g.id)) })),
+        h("td", { class: "actions game-actions" }, h("div", { class: "row" },
+          canLaunch(g) && g.my_slots.length ? playButton(g, g.my_slots) : null,
           controlButtons(g, () => load(true)),
           // the spectator page, for a game that has a link (game.js shows it under Connect)
           g.spectate_token ? h("a", { class: "btn sm ghost", href: watchUrl(g.spectate_token), target: "_blank", rel: "noopener",

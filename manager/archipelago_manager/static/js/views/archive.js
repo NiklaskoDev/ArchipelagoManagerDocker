@@ -9,6 +9,7 @@ const OUTCOMES = [["all", () => t("All")], ["finished", () => t("Finished")], ["
 
 export default async function render({ root, cleanup, isCurrent }) {
   let games = [], shown = "all", signature = "";
+  const openWorlds = new Set();  // the games whose whole list of worlds is shown, kept as the list is drawn anew
   const host = h("div");
   const tabsHost = h("div");
   const search = h("input", { class: "input", type: "search", placeholder: t("Search by game, world or player…"),
@@ -60,13 +61,14 @@ export default async function render({ root, cleanup, isCurrent }) {
         h("thead", {}, h("tr", {}, selection.head(), [t("Game"), t("Outcome"), t("Ended"), t("Time played"), t("Goals reached"), t("Worlds"), ""].map((text) => h("th", {}, text)))),
         h("tbody", {}, list.map((g) => h("tr", {},
           selection.cell(g),
-          h("td", {}, h("a", { href: `#/games/${g.id}`, class: "slot-name" }, g.name),
+          h("td", { class: "game-cell" }, h("a", { href: `#/games/${g.id}`, class: "slot-name" }, g.name),
             g.my_slots.length ? h("div", { class: "muted small" }, t("You: {names}", { names: g.my_slots.map((s) => s.name).join(", ") })) : null),
           h("td", {}, g.outcome === "finished" ? badge(t("Finished"), "ok") : badge(t("Aborted"), "muted")),
           h("td", {}, fmtDate(g.finished_at)),
           h("td", {}, g.play_started_at ? fmtSpan(g.finished_at - g.play_started_at) : h("span", { class: "muted" }, "—")),
           h("td", {}, `${g.goal_count} / ${g.player_count}`),
-          h("td", {}, chips(g.games, g.missing_games)),
+          h("td", { class: "worlds-cell" }, chips(g.games, g.missing_games, { limit: 6, open: openWorlds.has(g.id),
+            onToggle: (open) => (open ? openWorlds.add(g.id) : openWorlds.delete(g.id)) })),
           h("td", { class: "actions" }, h("a", { class: "btn sm", href: `#/games/${g.id}` }, t("Results"))))))))
         : h("p", { class: "muted list-none" }, t("Nothing matches.")));
   }
