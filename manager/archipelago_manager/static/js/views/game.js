@@ -500,22 +500,74 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
     const itemLabel = (name, flags) => h("span", { class: flags & 1 ? "slot-name" : "" }, name,
       flags & 4 ? [" ", badge(t("trap"), "bad")] : flags & 1 ? null : flags & 2 ? [" ", badge(t("useful"), "muted")] : null);
 
+    // The items list in the order picked: by name, by how many, or by when the last one came (the column headers, or
+    // on a phone, where the table has none, a list above it); remembered in this browser
+    const ITEM_ORDER_KEY = "apm-tracker-items-order";
+    const FIRST_WAY = { name: "asc", count: "desc", time: "desc" };  // a column's direction when it is picked
+    let itemOrder = { key: "name", dir: "asc" };
+    try {
+      const [key, dir] = (localStorage.getItem(ITEM_ORDER_KEY) || "").split(":");
+      if (Object.hasOwn(FIRST_WAY, key) && ["asc", "desc"].includes(dir)) itemOrder = { key, dir };
+    } catch { /* private mode: by name */ }
+    // picking the column the list is in order of already turns it around
+    const orderItems = (key, dir = itemOrder.key !== key ? FIRST_WAY[key] : itemOrder.dir === "asc" ? "desc" : "asc") => {
+      itemOrder = { key, dir };
+      try { localStorage.setItem(ITEM_ORDER_KEY, `${key}:${dir}`); } catch { /* for this visit only */ }
+      draw();
+    };
+    // "5 min ago" goes stale while the list stays as it is: each load brings the times shown up to date
+    const clocks = [];
+    const when = (at) => {
+      const text = fmtAgo(at);
+      const node = document.createTextNode(String(text));
+      clocks.push([node, text]);
+      return node;
+    };
+
     function itemsTab() {
+      const since = data.new_since;  // the player was away: what came since is new to them
       const groups = new Map();
       for (const it of data.items) {
-        const g = groups.get(it.item) || { name: it.item, count: 0, flags: it.flags, last: it };
+        const g = groups.get(it.item) || { name: it.item, count: 0, flags: it.flags, last: it, fresh: 0 };
         g.count += 1;
         g.last = it;
+        if (since && it.at > since) g.fresh += 1;
         groups.set(it.item, g);
       }
-      const rows = [...groups.values()].filter((g) => matches(g.name, g.last.from, g.last.location)).sort((a, b) => byName(a.name, b.name));
+      const compare = {
+        name: (a, b) => byName(a.name, b.name),
+        count: (a, b) => a.count - b.count,
+        time: (a, b) => (a.last.at || 0) - (b.last.at || 0),  // the starting inventory and unknown times count as oldest
+      }[itemOrder.key];
+      const way = itemOrder.dir === "asc" ? 1 : -1;
+      const rows = [...groups.values()].filter((g) => matches(g.name, g.last.from, g.last.location))
+        .sort((a, b) => way * compare(a, b) || byName(a.name, b.name));
       if (!data.items.length) return h("p", { class: "muted" }, t("Nothing received yet."));
-      return h("div", { class: "table-wrap" }, h("table", { class: "table" },
-        h("thead", {}, h("tr", {}, [t("Item"), t("Count"), t("Last one from")].map((text) => h("th", {}, text)))),
-        h("tbody", {}, rows.map((g) => h("tr", {},
-          h("td", {}, itemLabel(g.name, g.flags)), h("td", {}, g.count > 1 ? `× ${g.count}` : ""),
-          h("td", { class: "muted" }, g.last.start ? t("Starting inventory")
-            : g.last.from === data.name ? t("Your own world · {location}", { location: g.last.location }) : `${g.last.from} · ${g.last.location}`))))));
+      clocks.length = 0;
+      const columns = [["name", t("Item")], ["count", t("Count")], ["time", t("Received")], [null, t("Last one from")]];
+      const head = ([key, label]) => {
+        if (!key) return h("th", {}, label);
+        const on = itemOrder.key === key;
+        return h("th", { "aria-sort": on ? (itemOrder.dir === "asc" ? "ascending" : "descending") : null },
+          h("button", { class: `sort${on ? ` ${itemOrder.dir}` : ""}`, type: "button", onclick: () => orderItems(key) },
+            label, on ? icon("expand", 12) : null));
+      };
+      const phoneOrder = select([["time:desc", t("Newest first")], ["time:asc", t("Oldest first")], ["name:asc", t("Name, A to Z")],
+        ["name:desc", t("Name, Z to A")], ["count:desc", t("Most first")], ["count:asc", t("Fewest first")]], `${itemOrder.key}:${itemOrder.dir}`);
+      phoneOrder.setAttribute("aria-label", t("Order"));
+      phoneOrder.onchange = () => { const [key, dir] = phoneOrder.value.split(":"); orderItems(key, dir); };
+      return h("div", { class: "stack tight" },
+        h("div", { class: "narrow-only" }, phoneOrder),
+        h("div", { class: "table-wrap" }, h("table", { class: "table" },
+          h("thead", {}, h("tr", {}, columns.map(head))),
+          h("tbody", {}, rows.map((g) => h("tr", {},
+            h("td", {}, itemLabel(g.name, g.flags),
+              // "new" when all of them are, "1 new" of three
+              g.fresh ? [" ", badge(g.fresh === g.count ? t("new") : plural(g.fresh, "1 new", "{n} new"), "accent")] : null),
+            h("td", {}, g.count > 1 ? `× ${g.count}` : ""),
+            h("td", g.last.at ? { title: fmtDate(g.last.at) } : { class: "muted" }, g.last.at ? when(g.last.at) : "—"),
+            h("td", { class: "muted" }, g.last.start ? t("Starting inventory")
+              : g.last.from === data.name ? t("Your own world · {location}", { location: g.last.location }) : `${g.last.from} · ${g.last.location}`)))))));
     }
 
     // A long list of locations is grouped by the place in their names ("Alpine Skyline - Bird Pass Fork",
@@ -684,6 +736,7 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
     }
 
     async function load() {
+      for (const [node, text] of clocks) node.textContent = String(text);
       try {
         const fresh = await get(`/api/games/${id}/slots/${current}/tracker`);
         const sig = JSON.stringify(fresh) + game.state;  // the buttons need a running server

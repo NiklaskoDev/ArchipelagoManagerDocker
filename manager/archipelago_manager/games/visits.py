@@ -21,15 +21,22 @@ def visit(game_id: int, user_id: int, *, dismiss: bool = False, now: float | Non
     """Notes a look at the game page. Returns where the summary starts, or None when there is nothing to sum up: on the
     first visit, after a dismissal, and while the player has not been away since."""
     now = now or time.time()
-    row = db.query_one("SELECT seen_at, summary_from FROM game_visits WHERE game_id = ? AND user_id = ?",
-                       (game_id, user_id))
-    start = None
-    if row is not None and not dismiss:
-        start = row["seen_at"] if now - row["seen_at"] > AWAY else row["summary_from"]
+    start = None if dismiss else away_since(game_id, user_id, now)
     db.execute("INSERT INTO game_visits(game_id, user_id, seen_at, summary_from) VALUES (?,?,?,?) "
                "ON CONFLICT(game_id, user_id) DO UPDATE SET seen_at = excluded.seen_at, "
                "summary_from = excluded.summary_from", (game_id, user_id, now, start))
     return start
+
+
+def away_since(game_id: int, user_id: int, now: float | None = None) -> float | None:
+    """Where the summary starts that a visit now would show, without noting one: what is new to the player since
+    they were last here (the tracker marks the items that came since). None as for visit."""
+    now = now or time.time()
+    row = db.query_one("SELECT seen_at, summary_from FROM game_visits WHERE game_id = ? AND user_id = ?",
+                       (game_id, user_id))
+    if row is None:
+        return None
+    return row["seen_at"] if now - row["seen_at"] > AWAY else row["summary_from"]
 
 
 def _one_of(name: str | None, slots: set[str]) -> bool:

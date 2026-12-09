@@ -246,6 +246,12 @@ table.table { width: 100%; border-collapse: collapse; }
 .table tr:last-child td { border-bottom: 0; }
 .table tbody tr:hover { background: color-mix(in srgb, var(--surface-2) 55%, transparent); }
 .table td.actions { text-align: right; white-space: nowrap; }
+/* a column the list can be put in order of: its header is a button, and the arrow shows which way (the tracker's items) */
+.table th .sort { font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit; background: none; border: 0;
+  padding: 0; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
+.table th .sort:hover, .table th[aria-sort] .sort { color: var(--text); }
+.table th .sort.asc svg { transform: rotate(180deg); }
+.narrow-only { display: none; }  /* shown where tables have no header row (below) */
 .table .select-col { width: 36px; }
 .table td .input { padding: 4px 8px; }
 /* an address in a narrow column would otherwise stand one letter per line; the table scrolls instead */
@@ -491,6 +497,7 @@ input.switch:disabled { opacity: .5; cursor: not-allowed; }
 @media (max-width: 860px) {
   .table-wrap { overflow-x: visible; }
   .table thead { display: none; }
+  .narrow-only { display: block; }
   .table, .table tbody, .table tr, .table td { display: block; width: 100%; }
   .table tr { position: relative; padding: 10px 0; border-bottom: 1px solid var(--border); }
   .card.flush .table tr { padding: 10px 14px; }

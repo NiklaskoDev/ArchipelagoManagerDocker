@@ -1576,7 +1576,18 @@
   "{n} player is connected. Stopping and restarting wait until nobody is.": "{n} joueur est connecté. L'arrêt et le redémarrage attendent que plus personne ne le soit.",
   "{n} players are connected. Stopping and restarting wait until nobody is.": "{n} joueurs sont connectés. L'arrêt et le redémarrage attendent que plus personne ne le soit.",
   "{n} of {total}": "{n} sur {total}",
-  "You have no configs of your own. Tick “Show everyone's configs” to choose from the others'.": "Vous n'avez aucune config à vous. Cochez « Afficher les configs de tout le monde » pour choisir parmi celles des autres."
+  "You have no configs of your own. Tick “Show everyone's configs” to choose from the others'.": "Vous n'avez aucune config à vous. Cochez « Afficher les configs de tout le monde » pour choisir parmi celles des autres.",
+  "Received": "Reçu",
+  "Newest first": "Les plus récents d'abord",
+  "Oldest first": "Les plus anciens d'abord",
+  "Name, A to Z": "Nom, de A à Z",
+  "Name, Z to A": "Nom, de Z à A",
+  "Most first": "Les plus nombreux d'abord",
+  "Fewest first": "Les moins nombreux d'abord",
+  "Order": "Ordre",
+  "new": "nouveau",
+  "{n} new": "{n} nouveaux",
+  "1 new": "1 nouveau"
  },
  "server": {
   " (line {0})": " (ligne {0})",

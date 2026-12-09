@@ -859,12 +859,18 @@ def start_calendar(game_id: int, request: Request, lang: str = "en", user: sqlit
 
 @router.get("/games/{game_id}/slots/{slot}/tracker")
 async def slot_tracker(game_id: int, slot: int, user: sqlite3.Row = Depends(current_user)) -> dict:
-    """What a slot has received, which of its locations are checked, and its hints. For its owner and admins."""
+    """What a slot has received (and when, as far as the game's activity feed knows), which of its locations are
+    checked, and its hints. For its owner and admins."""
     game = get_game(game_id, user)
     row = db.query_one("SELECT user_id, type FROM game_slots WHERE game_id = ? AND slot = ?", (game_id, slot))
     if not row or row["type"] != 1 or (row["user_id"] != user["id"] and not manages(game, user)):
         raise HTTPException(404, "No such slot")
     data = dict(await ROOMS.tracker(game_id, slot))
+    # when each item came, from the game's activity feed; and for the player, since when an item is new to them
+    sent = activity.received_times(game_id, data["name"])
+    data["items"] = [{**item, "at": None if item["start"] else sent.get((item["from"], item["location"]))}
+                     for item in data["items"]]
+    data["new_since"] = visits.away_since(game_id, user["id"]) if row["user_id"] == user["id"] else None
     # the rules the server ran with as of its save; before the first save, the ones it will be started with
     rules = data.pop("server_rules", None) or app_settings.clean_server_options(db.jloads(game["options"], {}))
     return {**data, **slot_rules(data, rules)}

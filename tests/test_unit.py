@@ -456,6 +456,33 @@ def test_the_activity_feed_keeps_what_players_see(tmp_path, monkeypatch):
         activity.forget(game_id)
 
 
+def test_the_feed_knows_when_each_received_item_was_sent(tmp_path, monkeypatch):
+    """For the tracker: (finder, location) -> time per receiver, from both of the feed's files and what comes after."""
+    from archipelago_manager.games import activity
+    game_id = 987654322
+    monkeypatch.setattr(activity, "_path", lambda _game_id: tmp_path / "activity.jsonl")
+    older = {"seq": 1, "at": 100.0, "kind": "item", "finder": "Old", "item": "Key", "receiver": "Bob", "location": "Room (2)"}
+    newer = [{"seq": 2, "at": 200.0, "kind": "chat", "player": "Bob", "text": '"kind": "item"'},
+             {"seq": 3, "at": 300.0, "kind": "item", "finder": "Bob", "item": "Map", "receiver": "Bob", "location": "Cave"},
+             {"seq": 4, "at": 400.0, "kind": "item", "finder": "Bob", "item": "Gem", "receiver": "Ann", "location": "Hill"}]
+    (tmp_path / "activity.jsonl.1").write_text(json.dumps(older) + "\n", encoding="utf-8")  # the file before it started over
+    (tmp_path / "activity.jsonl").write_text("".join(json.dumps(e) + "\n" for e in newer) + "not json\n", encoding="utf-8")
+    try:
+        assert activity.received_times(game_id, "Bob") == {("Old", "Room (2)"): 100.0, ("Bob", "Cave"): 300.0}
+        assert activity.received_times(game_id, "Ann") == {("Bob", "Hill"): 400.0}
+        assert activity.received_times(game_id, "Nobody") == {}
+        # what is sent from now on counts too; a location checked again (after a reset) by its later time
+        activity.note(game_id, "(Team #1) Ann sent Sword to Bob (Hill (top))")
+        activity.note(game_id, "(Team #1) Old sent Key to Bob (Room (2))")
+        times = activity.received_times(game_id, "Bob")
+        assert times[("Ann", "Hill (top)")] > 400 and times[("Old", "Room (2)")] > 400 and len(times) == 3
+        # read afresh from the files, the same
+        activity.forget(game_id)
+        assert activity.received_times(game_id, "Bob") == times
+    finally:
+        activity.forget(game_id)
+
+
 def test_custom_worlds_go_into_the_versions_they_work_with():
     assert apbridge.parse_version("0.6.2") == (0, 6, 2) and apbridge.parse_version("v0.5.1") == (0, 5, 1)
     assert apbridge.parse_version("") is None and apbridge.parse_version("next") is None

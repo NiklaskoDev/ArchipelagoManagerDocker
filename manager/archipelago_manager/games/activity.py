@@ -7,6 +7,8 @@ console commands, remote administration and the private answers to one client ar
 
 Each entry is a line of JSON in the game's folder with the time it happened; the latest ones are also kept in memory.
 The manager adds entries of its own: what players say about their slot (kind "status", routes/games.py).
+
+The items sent are also indexed, for the tracker to say when each item a player received came (received_times).
 """
 from __future__ import annotations
 
@@ -65,6 +67,8 @@ class _Feed:
 
 
 _FEEDS: dict[int, _Feed] = {}
+# When each item was sent, of the games whose index has been asked for: receiver -> (finder, location) -> time
+_SENT: dict[int, dict[str, dict[tuple[str, str], float]]] = {}
 
 
 def _path(game_id: int):
@@ -99,6 +103,8 @@ def add(game_id: int, entry: dict) -> dict:
     feed.seq += 1
     entry = {"seq": feed.seq, "at": time.time(), **entry}
     feed.entries.append(entry)
+    if (sent := _SENT.get(game_id)) is not None:
+        _index(sent, entry)
     path = _path(game_id)
     with contextlib.suppress(OSError):
         if path.exists() and path.stat().st_size > FILE_LIMIT:
@@ -113,5 +119,29 @@ def entries(game_id: int, after: int = 0) -> dict:
     return {"entries": [e for e in feed.entries if e["seq"] > after], "last": feed.seq}
 
 
+def _index(sent: dict, entry: dict) -> None:
+    if entry.get("kind") == "item" and {"receiver", "finder", "location", "at"} <= entry.keys():
+        sent.setdefault(entry["receiver"], {})[entry["finder"], entry["location"]] = entry["at"]
+
+
+def received_times(game_id: int, receiver: str) -> dict[tuple[str, str], float]:
+    """When the items a slot received were sent, by who found them where: (finder, location) -> time. The server's
+    log names both players by their slot names. A location is checked once, so this tells each item apart; when it was
+    checked again (after a reset), the later time counts. Reaches back as far as the feed's files do; items from the
+    console, the starting inventory and what was received before the manager hosted the game have no time."""
+    sent = _SENT.get(game_id)
+    if sent is None:
+        sent = _SENT[game_id] = {}
+        path = _path(game_id)
+        for part in (path.with_suffix(".jsonl.1"), path):  # the older file first
+            with contextlib.suppress(OSError), open(part, encoding="utf-8") as f:
+                for line in f:
+                    if '"kind": "item"' in line:  # most lines are not, and need not be read
+                        with contextlib.suppress(ValueError):
+                            _index(sent, json.loads(line))
+    return sent.get(receiver, {})
+
+
 def forget(game_id: int) -> None:
     _FEEDS.pop(game_id, None)
+    _SENT.pop(game_id, None)
