@@ -187,6 +187,9 @@ def game_summary(row: sqlite3.Row, slots: list[sqlite3.Row], user: sqlite3.Row, 
                   "open_minutes": row["start_open_minutes"], "countdown": bool(row["start_countdown"]),
                   "stage": row["start_stage"] or "planned"} if row["start_at"] else None,
         "goal_count": sum(1 for s in players if s["goal_at"] is not None),
+        # the link for spectators (spectate.py), if the game has one: it shows less than the game page does, so whoever
+        # sees the game may pass it on (to viewers, or as the overlay in their stream)
+        "spectate_token": row["spectate_token"],
         # with, for a slot whose player was reminded that the others wait (reminders.py), since when they did not play
         "my_slots": [{"slot": s["slot"], "name": s["name"], "game": s["game"],
                       "idle_since": reminders.idle_since(row, s, mine_info["last_checks"].get(row["id"], {}))

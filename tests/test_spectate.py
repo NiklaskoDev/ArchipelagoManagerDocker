@@ -22,6 +22,12 @@ def test_a_spectator_link_shows_the_game_and_nothing_to_play_it_with(ap_server, 
         link = admin.post(f"/api/games/{gid}/spectate").json()["spectate"]
         assert link["activity"] is False and len(link["token"]) >= 20
         assert "spectate" not in ann.get(f"/api/games/{gid}").json()
+        # whoever sees the game sees the link too, on the game page and in the list, to pass it on; making, changing and
+        # ending it stays with whoever runs the game
+        assert ann.get(f"/api/games/{gid}").json()["spectate_token"] == link["token"]
+        assert next(g for g in ann.get("/api/games").json() if g["id"] == gid)["spectate_token"] == link["token"]
+        _bob_name, bob = make_user("bob")  # not in the game
+        assert bob.get(f"/api/games/{gid}").status_code == 404 and gid not in {g["id"] for g in bob.get("/api/games").json()}
 
         r = anyone.get(f"/api/watch/{link['token']}")
         assert r.status_code == 200, r.text
@@ -62,6 +68,7 @@ def test_a_spectator_link_shows_the_game_and_nothing_to_play_it_with(ap_server, 
         assert anyone.get(f"/api/watch/{link['token']}").status_code == 404
         assert anyone.get(f"/api/watch/{fresh}").status_code == 200
         assert admin.delete(f"/api/games/{gid}/spectate").json()["spectate"] is None
+        assert ann.get(f"/api/games/{gid}").json()["spectate_token"] is None
         assert anyone.get(f"/api/watch/{fresh}").status_code == 404
         actions = [e["action"] for e in admin.get("/api/audit?action=game").json()["entries"]]
         assert "game.spectate" in actions and "game.spectate_end" in actions

@@ -1,8 +1,8 @@
 import { h, clear, icon, toast, action, confirmDialog, openModal, fmtBytes, fmtAgo, fmtDate, fmtUntil, fmtSpan, shortName,
-         toLocalInput, fromLocalInput, withNodes, setText } from "../util.js";
+         toLocalInput, fromLocalInput, withNodes, setText, copyText } from "../util.js";
 import { api, get, post, patch, del, isAdmin, canGenerate, state } from "../api.js";
 import { stateBadge, badge, chips, progressBar, copyField, copyButton, controlButtons, banner, field, checkbox, select,
-         missingGamesPanel, isActive, serverOptionsForm, deliveryStatus, canLaunch, launchButton } from "../components.js";
+         missingGamesPanel, isActive, serverOptionsForm, deliveryStatus, canLaunch, launchButton, watchUrl } from "../components.js";
 import { t, tServer, plural, lang, live } from "../i18n.js";
 import { textClientSection } from "../textclient.js";
 import { activitySection } from "../feed.js";
@@ -223,7 +223,8 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
           h("dd", { class: "stack" }, game.slots.filter((s) => s.mine).map(mySlot), allMyFiles())] : null,
         h("dt", {}, "Archipelago"), h("dd", {}, game.ap_version || "—",
           game.ap_version_own ? h("span", { class: "muted small" }, " ", t("(use a client of this version)")) : null),
-        h("dt", {}, t("Progress")), h("dd", {}, progressBar(game.progress.checked, game.progress.total))),
+        h("dt", {}, t("Progress")), h("dd", {}, progressBar(game.progress.checked, game.progress.total)),
+        game.spectate_token ? [h("dt", {}, t("Spectators")), h("dd", {}, spectateLinks())] : null),
       h("p", { class: "muted small" }, game.password
         ? t("In your Archipelago client, enter the server address, your slot name and the password.")
         : t("In your Archipelago client, enter the server address and your slot name."),
@@ -234,6 +235,17 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
       !manage && game.claimable && !game.my_slots.length ? h("div", { class: "row" },
         h("span", { class: "muted small grow" }, t("Find your slot among the players and press “{button}” to get your files.", { button: t("This is mine") })),
         h("button", { class: "btn sm", type: "button", onclick: () => showTab("players") }, icon("users", 14), t("Players"))) : null));
+  }
+
+  // The game's spectator page and its overlay, for everyone in the game to pass on: to viewers, or into their stream
+  function spectateLinks() {
+    const page = watchUrl(game.spectate_token), overlay = watchUrl(game.spectate_token, true);
+    return h("div", { class: "row" },
+      h("a", { class: "btn sm", href: page, target: "_blank", rel: "noopener" }, icon("eye", 14), t("Spectator page")),
+      h("button", { class: "btn sm ghost", type: "button", title: page, onclick: () => copyText(page, t("Spectator link copied")) },
+        icon("copy", 14), t("Copy link")),
+      h("button", { class: "btn sm ghost", type: "button", title: t("Transparent, with every player's progress and the race clock. A width of about 400 pixels suits it."),
+        onclick: () => copyText(overlay, t("Overlay link copied")) }, icon("copy", 14), t("Overlay for OBS")));
   }
 
   // One of the viewer's slots: what they connect with, its files, how they are doing, and handing it on
@@ -364,7 +376,8 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
   function signature() {
     return JSON.stringify([game.state, game.error, game.slots, game.progress, game.password, game.address, game.tls, game.missing_games, game.my_slots,
       game.finished_at, game.start, game.sleep_minutes, game.offered_slots, game.return_blocked,
-      game.connected]);  // Stop and Restart wait until nobody is connected
+      game.connected,  // Stop and Restart wait until nobody is connected
+      game.spectate_token]);
   }
   function drawLive() {
     drawnSignature = signature();
@@ -481,12 +494,111 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
     if (slots.length) trackerHost.append(trackerSection(slots));
   }
 
+  // Which slot the tracker shows: a button with its name and game, opening the list of slots, the viewer's own first,
+  // each with its game and how far it got (as the game page knows it when the list opens). Many slots get a filter.
+  function slotPicker(slots, value, onPick) {
+    const FILTER_FROM = 8;
+    const latest = (slot) => game.slots.find((s) => s.slot === slot) || slots.find((s) => s.slot === slot);
+    const label = h("span", { class: "slot-pick-label" });
+    const button = h("button", { class: "btn slot-pick", type: "button", "aria-haspopup": "menu", "aria-expanded": "false" },
+      label, icon("expand", 14));
+    const filter = h("input", { class: "input", type: "search", placeholder: t("Player or game…"), "aria-label": t("Find a slot") });
+    const list = h("div", { class: "slot-menu-list" });
+    const menu = h("div", { class: "menu slot-menu", role: "menu", hidden: true },
+      slots.length >= FILTER_FROM ? h("div", { class: "slot-menu-filter" }, filter) : null, list);
+    const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" });
+    const mixed = slots.some((s) => s.mine) && slots.some((s) => !s.mine);  // only then is "you" news
+
+    const drawLabel = () => {
+      const s = latest(value);
+      button.title = `${s.name} (${s.game})`;
+      clear(label).append(h("span", { class: "slot-pick-name" }, s.name), h("span", { class: "slot-pick-game" }, s.game),
+        s.mine && mixed ? badge(t("you"), "accent") : null);
+    };
+    const option = (slot, tagMine) => {
+      const s = latest(slot);
+      const on = s.slot === value;
+      return h("button", { class: "menu-item slot-option", type: "button", role: "menuitemradio", "aria-checked": String(on),
+        onclick: () => {
+          close();
+          button.focus();
+          if (on) return;
+          value = s.slot;
+          drawLabel();
+          onPick(s.slot);
+        } },
+        h("span", { class: "slot-option-text" }, h("span", { class: "slot-option-name" }, s.name, s.mine && tagMine ? [" ", badge(t("you"), "accent")] : null),
+          h("span", { class: "muted small" }, s.game)),
+        h("span", { class: "menu-value" }, s.goal_at ? badge(t("Goal"), "ok")
+          : s.locations ? h("span", { title: t("Locations checked") }, `${s.checked}/${s.locations}`) : null),
+        h("span", { class: "slot-option-check" }, on ? icon("check", 14) : null));
+    };
+    const drawList = () => {
+      const q = filter.value.trim().toLowerCase();
+      const shown = slots.map((s) => latest(s.slot)).filter((s) => !q || `${s.name} ${s.game}`.toLowerCase().includes(q));
+      const mine = shown.filter((s) => s.mine).sort(byName);
+      const others = shown.filter((s) => !s.mine).sort(byName);
+      const both = mine.length && others.length;
+      clear(list).append(
+        both ? h("div", { class: "menu-note" }, plural(mine.length, "Your slot", "Your slots")) : null,
+        mine.map((s) => option(s.slot, mixed && !both)),  // under their heading they need no mark
+        both ? [h("div", { class: "menu-sep" }), h("div", { class: "menu-note" }, t("The other players"))] : null,
+        others.map((s) => option(s.slot, false)),
+        shown.length ? null : h("div", { class: "menu-note" }, t("Nothing matches.")));
+    };
+
+    const close = () => {
+      if (menu.hidden) return;
+      menu.hidden = true;
+      button.setAttribute("aria-expanded", "false");
+      document.removeEventListener("click", close);
+    };
+    button.onclick = (e) => {
+      e.stopPropagation();
+      if (!menu.hidden) { close(); return; }
+      filter.value = "";
+      drawList();
+      menu.hidden = false;
+      button.setAttribute("aria-expanded", "true");
+      document.addEventListener("click", close);
+      if (slots.length >= FILTER_FROM) filter.focus();
+      else menu.querySelector("[aria-checked=true]")?.focus();
+      menu.querySelector("[aria-checked=true]")?.scrollIntoView({ block: "nearest" });
+    };
+    trackerStops.push(() => document.removeEventListener("click", close));
+    menu.addEventListener("click", (e) => e.stopPropagation());  // the filter, a heading: the list stays open
+    filter.oninput = drawList;
+    const wrap = h("div", { class: "slot-pick-wrap" }, button, menu);
+    wrap.addEventListener("keydown", (e) => {
+      if (menu.hidden) return;
+      if (e.key === "Escape") { e.stopPropagation(); close(); button.focus(); return; }
+      if (e.key === "Enter" && e.target === filter) {  // the first that matches
+        e.preventDefault();
+        list.querySelector(".slot-option")?.click();
+        return;
+      }
+      if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+      const items = [...list.querySelectorAll(".slot-option")];
+      const at = items.indexOf(document.activeElement);
+      const next = e.key === "ArrowDown" ? (at + 1) % items.length : at <= 0 ? items.length - 1 : at - 1;
+      items[next]?.focus();
+      e.preventDefault();
+    });
+    drawLabel();
+    return wrap;
+  }
+
   function trackerSection(slots) {
     let current = (slots.find((s) => s.mine) || slots[0]).slot;
     let tab = "items", data = null, loaded = "";
     const openPlaces = new Set();  // the groups of locations opened by hand, kept open while the list is drawn anew
-    const picker = slots.length > 1 ? select(slots.map((s) => [s.slot, live(() => `${s.name} (${s.game})${s.mine ? ` · ${t("you")}` : ""}`)]), current) : null;
-    if (picker) picker.style.maxWidth = "320px";
+    const picker = slots.length > 1 ? slotPicker(slots, current, (slot) => {
+      current = slot;
+      loaded = "";
+      data = null;
+      clear(content).append(h("span", { class: "muted" }, t("Loading…")));
+      load();
+    }) : null;
     const search = h("input", { class: "input", type: "search", placeholder: t("Filter…"), "aria-label": t("Filter the tracker") });
     const summary = h("div", { class: "muted small" });
     const rulesHost = h("div", { class: "row", style: { gap: "8px 16px" } });
@@ -749,13 +861,12 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
       }
     }
     search.oninput = draw;
-    if (picker) picker.onchange = () => { current = Number(picker.value); loaded = ""; data = null; clear(content).append(h("span", { class: "muted" }, t("Loading…"))); load(); };
     content.append(h("span", { class: "muted" }, t("Loading…")));
     load();
     // the server reads the save again only when it changed, so asking often is cheap
     every(10000, load, (fn) => trackerStops.push(fn));
     return h("div", { class: "section" }, h("div", { class: "card stack" },
-      h("div", { class: "card-head" }, h("h2", {}, manage && !slots.some((s) => s.mine) ? t("Tracker") : t("Your tracker")), picker),
+      h("div", { class: "card-head tracker-head" }, h("h2", {}, manage && !slots.some((s) => s.mine) ? t("Tracker") : t("Your tracker")), picker),
       summary, rulesHost, h("div", { class: "row spread" }, tabs, h("div", { style: { minWidth: "200px" } }, search)), content,
       h("p", { class: "muted small" }, t("Read from the server's save, so it can be up to a minute behind the game."))));
   }
@@ -866,11 +977,11 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
     const host = h("div", { class: "stack" });
     const draw = () => {
       const link = game.spectate;
-      const base = `${state.status?.site_url || location.origin}/watch.html#`;
-      const intro = h("p", { class: "muted small" }, t("A link that shows this game without signing in: how far everyone got, the standings and race times. Nothing to connect with, and no user names. Open it for viewers, or add the overlay to OBS as a browser source."));
+      const intro = h("p", { class: "muted small" }, t("A link that shows this game without signing in: how far everyone got, the standings and race times. Nothing to connect with, and no user names. Open it for viewers, or add the overlay to OBS as a browser source."),
+        " ", t("Everyone who sees the game finds it under Connect too, to pass it on."));
       if (!link) {
         clear(host).append(intro, h("div", { class: "row" }, h("button", { class: "btn", type: "button", onclick: action(async () => {
-          game = await post(`/api/games/${id}/spectate`);
+          applyGame(await post(`/api/games/${id}/spectate`));
           draw();
           toast(t("Spectator link made"), "success");
         }) }, icon("link", 14), t("Make a link"))));
@@ -882,19 +993,19 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
         draw();
       });
       clear(host).append(intro,
-        field(t("Spectator page"), copyField(base + link.token)),
-        field(t("Overlay for OBS"), copyField(`${base}${link.token}/overlay`), t("Transparent, with every player's progress and the race clock. A width of about 400 pixels suits it.")),
+        field(t("Spectator page"), copyField(watchUrl(link.token))),
+        field(t("Overlay for OBS"), copyField(watchUrl(link.token, true)), t("Transparent, with every player's progress and the race clock. A width of about 400 pixels suits it.")),
         activityBox,
         h("div", { class: "row" },
-          h("a", { class: "btn", href: base + link.token, target: "_blank", rel: "noopener" }, icon("external", 14), t("Open")),
+          h("a", { class: "btn", href: watchUrl(link.token), target: "_blank", rel: "noopener" }, icon("external", 14), t("Open")),
           h("button", { class: "btn", type: "button", onclick: action(async () => {
             if (!(await confirmDialog(t("The current link stops working. Everyone who should keep watching needs the new one."), { title: t("Make a new link?"), confirmText: t("New link") }))) return;
-            game = await post(`/api/games/${id}/spectate`);
+            applyGame(await post(`/api/games/${id}/spectate`));
             draw();
             toast(t("New spectator link made"), "success");
           }) }, icon("restart", 14), t("New link")),
           h("button", { class: "btn ghost", type: "button", onclick: action(async () => {
-            game = await del(`/api/games/${id}/spectate`);
+            applyGame(await del(`/api/games/${id}/spectate`));
             draw();
             toast(t("Spectating is turned off"), "success");
           }) }, t("Turn off"))));

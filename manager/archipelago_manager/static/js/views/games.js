@@ -1,7 +1,7 @@
 import { h, clear, icon, openModal, toast, action, setText } from "../util.js";
 import { api, get, post, del, isAdmin, isOrganizer } from "../api.js";
 import { pageHeader, empty, stateBadge, chips, badge, controlButtons, copyField, checkbox, field, promptMissingGames, apVersionField,
-  gamesTabs, canLaunch, launchButton, gameSelection } from "../components.js";
+  gamesTabs, canLaunch, launchButton, gameSelection, watchUrl } from "../components.js";
 import { t, tServer, plural } from "../i18n.js";
 import { every } from "../live.js";
 
@@ -83,7 +83,11 @@ export default async function render({ root, cleanup, isCurrent }) {
         h("td", {}, chips(g.games, g.missing_games)),
         h("td", { class: "actions" }, h("div", { class: "row", style: { justifyContent: "flex-end" } },
           canLaunch(g) ? g.my_slots.map((s) => launchButton(g, s, { named: g.my_slots.length > 1 })) : null,
-          controlButtons(g, () => load(true)), h("a", { class: "btn sm", href: `#/games/${g.id}` }, t("Open")))))))));
+          controlButtons(g, () => load(true)),
+          // the spectator page, for a game that has a link (game.js shows it under Connect)
+          g.spectate_token ? h("a", { class: "btn sm ghost", href: watchUrl(g.spectate_token), target: "_blank", rel: "noopener",
+            title: t("Watch as a spectator") }, icon("eye", 14), t("Watch")) : null,
+          h("a", { class: "btn sm", href: `#/games/${g.id}` }, t("Open")))))))));
   }
 
   async function uploadDialog() {
