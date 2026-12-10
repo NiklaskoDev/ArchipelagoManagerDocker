@@ -41,6 +41,16 @@ def friend_ids(user_id: int) -> set[int]:
     return {r["id"] for r in rows}
 
 
+def standings(user_id: int) -> dict[int, str]:
+    """How the user stands with each person they are friends with or have a request with: "friends", "asked" (the user
+    asked and waits for an answer) or "asked_you" (the other one asked). Everyone else is missing."""
+    rows = db.query("SELECT user_id, friend_id, accepted_at FROM friends WHERE user_id = ? OR friend_id = ?",
+                    (user_id, user_id))
+    return {r["friend_id"] if r["user_id"] == user_id else r["user_id"]:
+            "friends" if r["accepted_at"] is not None else "asked" if r["user_id"] == user_id else "asked_you"
+            for r in rows}
+
+
 def requests_waiting(user_id: int) -> int:
     """How many friend requests wait for the user's answer (shown on the user button, app.js)."""
     return db.query_one("SELECT COUNT(*) AS n FROM friends f JOIN users u ON u.id = f.user_id "

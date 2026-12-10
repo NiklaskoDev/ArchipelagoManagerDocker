@@ -189,6 +189,36 @@ def test_configs_shared_before_friends_stay_shared_with_everyone(tmp_path):
 
 
 @pytest.mark.ap
+def test_the_players_of_a_game_can_be_added_as_friends_from_it(admin, make_user):
+    """Each slot says how the one looking stands with its owner, for the button on the Players tab: none of that for
+    their own slots, slots nobody owns, or the slots of a disabled account."""
+    from helpers import make_game
+    ann_name, ann = make_user("ann")
+    bob_name, bob = make_user("bob")
+    eve_name, eve = make_user("eve")
+    ids = {u["username"]: u["id"] for u in admin.get("/api/users").json()}
+    game_id, _ = make_game(admin, names=("AnnSlot", "BobSlot", "EveSlot", "Nobody"),
+                           owners={"AnnSlot": ann, "BobSlot": bob, "EveSlot": eve})
+    nobody = next(s["slot"] for s in admin.get(f"/api/games/{game_id}").json()["slots"] if s["name"] == "Nobody")
+    assert admin.post(f"/api/games/{game_id}/slots/{nobody}/assign", json={"user_id": None}).status_code == 200
+
+    def standing(client):
+        return {s["name"]: s["friend"] for s in client.get(f"/api/games/{game_id}").json()["slots"]}
+
+    assert standing(ann) == {"AnnSlot": None, "BobSlot": "none", "EveSlot": "none", "Nobody": None}
+    assert ann.post("/api/friends", json={"username": bob_name}).json()["status"] == "asked"
+    assert standing(ann)["BobSlot"] == "asked"
+    assert standing(bob)["AnnSlot"] == "asked_you"
+    assert bob.post(f"/api/friends/{ids[ann_name]}/accept").status_code == 200
+    assert standing(ann)["BobSlot"] == standing(bob)["AnnSlot"] == "friends"
+    assert standing(eve) == {"AnnSlot": "none", "BobSlot": "none", "EveSlot": None, "Nobody": None}
+    # someone whose account is disabled cannot be asked
+    assert admin.patch(f"/api/users/{ids[eve_name]}", json={"disabled": True}).status_code == 200
+    assert standing(ann)["EveSlot"] is None
+    admin.delete(f"/api/games/{game_id}")
+
+
+@pytest.mark.ap
 def test_a_player_generates_a_game_with_friends_in_it(admin, make_user):
     ann_name, ann = make_user("ann")
     bob_name, bob = make_user("bob")
