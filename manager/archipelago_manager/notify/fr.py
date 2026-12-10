@@ -118,10 +118,10 @@ MESSAGES = {
         "{user} veut ajouter [{repo}](https://github.com/{path}), version {tag} ({file}). Rien n'est téléchargé tant "
         "qu'un administrateur ne l'a pas approuvé.",
     "New version of {game}: {tag}": "Nouvelle version de {game} : {tag}",
-    "{repo} published {latest}; this server has {installed}. An administrator can install it on the Custom games "
+    "{repo} published {latest}; this server has {installed}. An administrator can install it on the Custom AP Worlds "
     "page.":
-        "{repo} a publié {latest} ; ce serveur a {installed}. Un administrateur peut l'installer sur la page Jeux "
-        "personnalisés.",
+        "{repo} a publié {latest} ; ce serveur a {installed}. Un administrateur peut l'installer sur la page AP "
+        "Worlds personnalisés.",
 
     # Archipelago updates
     "Archipelago {version} is available": "Archipelago {version} est disponible",

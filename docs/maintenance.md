@@ -38,7 +38,7 @@ stay on an older (or try a newer) Archipelago can run on a further version insta
 *Admin → Settings → System* (the manager asks GitHub once at start and then twice a day; `UPDATE_CHECK=false` turns
 that off). To update, pull the newer image: on Unraid, *Docker → Check for updates → Apply*. Users, configs, games and
 saves stay, and games that were running start again. Custom APWorlds can stop loading on a new Archipelago version;
-*Custom games* and the System page show which.
+*Custom AP Worlds* and the System page show which.
 
 **Where new images come from:** the `Archipelago update` workflow checks for a new release every day. When there is
 one, it opens a pull request that bumps `AP_VERSION` in the `Dockerfile` and starts CI for it, which tests the manager
@@ -58,7 +58,7 @@ approve pull requests*. You can also run the workflow by hand (*Actions → Arch
   ports).
 - **Players cannot connect.** Check the address under *Connect* on the game page (set *Public address*), that the port is
   published by Docker and forwarded by your router, and that the game is *Running*.
-- **"Not installed on this server" for a game.** Add the APWorld under *Custom games*. After installing, existing
+- **"Not installed on this server" for a game.** Add the APWorld under *Custom AP Worlds*. After installing, existing
   configs are re-checked automatically.
 - **A custom world shows "Not loaded".** The tooltip and the System page show the reason, usually an incompatible
   Archipelago version. A file that is not a valid zip is moved to `quarantine/` in the data folder, because

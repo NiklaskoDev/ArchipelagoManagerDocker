@@ -1,4 +1,4 @@
-"""Checking a config the way the generator reads it, without generating: the Check button on My configs and in the
+"""Checking a config the way the generator reads it, without generating: the Check button on My YAMLs and in the
 config editor.
 
 Two parts. What the manager sees itself: the file's structure (yamlinfo), player names the generator refuses, and games

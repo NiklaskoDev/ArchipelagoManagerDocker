@@ -17,7 +17,7 @@ export default async function render({ root, cleanup }) {
       t("Off means only administrators can add users.")),
     users_can_start_rooms: checkbox(t("Players can start, stop and restart the games they are in"), settings.users_can_start_rooms),
     users_can_generate: checkbox(t("Users can generate games from their own configs"), settings.users_can_generate),
-    users_can_upload_apworlds: checkbox(t("Users can submit custom games (an administrator still has to approve them)"), settings.users_can_upload_apworlds),
+    users_can_upload_apworlds: checkbox(t("Users can submit custom AP Worlds (an administrator still has to approve them)"), settings.users_can_upload_apworlds),
     auto_restart_crashed: checkbox(t("Restart game servers that crash"), settings.auto_restart_crashed, t("Gives up after three crashes in ten minutes.")),
   };
   const rules = serverOptionsForm(settings.default_server_options);
@@ -207,7 +207,7 @@ function versionsCard(cleanup) {
   get("/api/ap-versions").then(draw).catch((err) => clear(host).append(banner("error", icon("alert", 16), err.message)));
 
   return h("div", { class: "card stack" }, h("h2", {}, t("Archipelago versions")),
-    h("p", { class: "muted small" }, t("Games run on the version this server comes with, unless their settings name another one. Install further versions here, for seeds or custom games that need an older (or newer) Archipelago: each is downloaded from GitHub with its requirements, which takes a few minutes and some hundred megabytes. Custom games are added to every version they say they work with; base ROMs are shared. Backups of everything leave the versions out: install them again after a restore.")),
+    h("p", { class: "muted small" }, t("Games run on the version this server comes with, unless their settings name another one. Install further versions here, for seeds or custom AP Worlds that need an older (or newer) Archipelago: each is downloaded from GitHub with its requirements, which takes a few minutes and some hundred megabytes. Custom AP Worlds are added to every version they say they work with; base ROMs are shared. Backups of everything leave the versions out: install them again after a restore.")),
     host, h("div", { class: "row" }, input, install));
 }
 
@@ -324,7 +324,7 @@ function backupCard() {
     }
   });
   return h("div", { class: "card stack" }, h("h2", {}, t("Backup of everything")),
-    h("p", { class: "muted small" }, t("One zip of the whole data folder: users, configs, games and their saves, custom games, sign-up rounds and the settings. It holds passwords (hashed) and the Discord secrets, so keep it safe. To restore it, stop the container, put the zip's contents into an empty data folder and start the container again.")),
+    h("p", { class: "muted small" }, t("One zip of the whole data folder: users, configs, games and their saves, custom AP Worlds, sign-up rounds and the settings. It holds passwords (hashed) and the Discord secrets, so keep it safe. To restore it, stop the container, put the zip's contents into an empty data folder and start the container again.")),
     h("div", { class: "row" }, make, status));
 }
 

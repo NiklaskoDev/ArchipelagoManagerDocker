@@ -235,7 +235,7 @@ export default async function render({ root, cleanup, isCurrent, query }) {
 
   if (!configs.length) {
     root.append(pageHeader(t("Generate"), t("Create a new multiworld from player configs.")),
-      empty(t("No configs to generate from"), admin ? t("Players can upload their YAML files under “My configs”.") : t("Upload a config first."),
+      empty(t("No configs to generate from"), admin ? t("Players can upload their YAML files under “My YAMLs”.") : t("Upload a config first."),
         h("a", { class: "btn primary", href: "#/configs" }, t("Go to configs"))));
     root.append(h("div", { class: "section" }, h("h2", {}, t("Recent jobs")), jobsHost));
     drawJobs(jobs);

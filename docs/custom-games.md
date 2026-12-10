@@ -1,10 +1,10 @@
-# Custom games and base ROMs
+# Custom AP Worlds and base ROMs
 
-## Custom games (APWorlds)
+## Custom AP Worlds (APWorlds)
 
 Games that are not part of Archipelago itself come as `.apworld` files.
 
-- An admin uploads one under **Custom games**. It is installed immediately and available for generating, and players
+- An admin uploads one under **Custom AP Worlds**. It is installed immediately and available for generating, and players
   can create configs for it in the [options form](players.md#the-options-form) with the world's own options.
 - When a config or an uploaded seed needs a game that is not installed, a prompt says which one and offers to add it.
   *Hosting a seed does not need the APWorld* (the seed carries what the server needs), but players need it to patch and
@@ -19,7 +19,7 @@ Games that are not part of Archipelago itself come as `.apworld` files.
   file, and with it every other custom game, so it is not added to installed versions from 0.7.0 on. If the name
   cannot be read (the code does not spell it out as `game = "…"` on its World class), the file is refused; ask its
   author for a version with a manifest.
-- **From GitHub:** many APWorlds are published as releases of a GitHub repository. *Custom games → From GitHub*, paste
+- **From GitHub:** many APWorlds are published as releases of a GitHub repository. *Custom AP Worlds → From GitHub*, paste
   the repository (`owner/name` or its address) and *Look up*: it shows the newest release and its `.apworld` file.
   - A repository a **player** adds waits for an administrator, like a submitted file. Nothing is downloaded from it
     until it is approved; *Approve* downloads the newest release and installs it. Discord can announce waiting ones.
