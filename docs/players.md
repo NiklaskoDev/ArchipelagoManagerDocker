@@ -153,8 +153,10 @@ YAML. It is checked against the round's rules right away (allowed games, how man
 player name someone else in the round has is fine: when the game is generated, the second one becomes *Name2*, the
 third *Name3*, and so on. A file with several players, its documents separated by `---`, takes a slot for each of them, so it
 cannot bring more games into a round of one per player. Your entry is a copy: if you edit the config afterwards, the
-round page offers to use the new version. You can withdraw until the round closes. *Add to calendar* on a round with a
-deadline puts the deadline into your calendar, with a reminder a day before (an hour, if it is closer than that).
+round page offers to use the new version. You can withdraw until the round closes. A round you entered stays on your
+dashboard after it closes, and **Games** says that its game is coming (*being generated*, or *closed* while it waits
+for the organizer), until the game is there and takes its place. *Add to calendar* on a round with a deadline puts the
+deadline into your calendar, with a reminder a day before (an hour, if it is closer than that).
 
 ## The options form
 

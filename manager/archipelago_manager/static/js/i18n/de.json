@@ -1557,6 +1557,8 @@
   "Accept": "Annehmen",
   "Decline": "Ablehnen",
   "The game of the sign-up round you entered shows up here once it is generated.": "Das Spiel der Anmelderunde, bei der du mitmachst, erscheint hier, sobald es generiert ist.",
+  "{round} is being generated. The game shows up here when it is ready.": "{round} wird generiert. Das Spiel erscheint hier, sobald es fertig ist.",
+  "{round} is closed. Its game shows up here once it is generated.": "{round} ist geschlossen. Das Spiel erscheint hier, sobald es generiert ist.",
   "Friend request sent to {name}": "Freundschaftsanfrage an {name} gesendet",
   "Their user name": "Benutzername der Person",
   "User name": "Benutzername",

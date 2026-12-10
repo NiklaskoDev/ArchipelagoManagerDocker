@@ -1,7 +1,7 @@
 import { h, clear, icon, fmtBytes, fmtSpan, fmtAgo, toast, action } from "../util.js";
 import { get, post, del, state, isAdmin, isOrganizer } from "../api.js";
 import { pageHeader, missingGamesPanel, gameCard, empty, updateBanner, tlsBanner } from "../components.js";
-import { signupCard } from "./signups.js";
+import { signupCard, awaitsGame } from "./signups.js";
 import { t, plural } from "../i18n.js";
 import { every } from "../live.js";
 
@@ -36,14 +36,16 @@ export default async function render({ root, cleanup, isCurrent }) {
 
   const gridHost = h("div");
   const signupsHost = h("div");
-  let enteredRound = false;  // the player is in an open sign-up round: its game will show up under their games
+  let enteredRound = false;  // the player is in a round whose game isn't made yet: it will show up under their games
   const drawSignups = (list) => {
-    const open = list.filter((s) => s.status === "open");
-    enteredRound = open.some((s) => s.my_entry_count);
+    // the open rounds, and those the player entered until their game is there: closing them doesn't make them vanish
+    const shown = list.filter((s) => s.status === "open" || awaitsGame(s));
+    enteredRound = shown.some((s) => s.my_entry_count);
     clear(signupsHost);
-    if (open.length) {
-      signupsHost.append(h("div", { class: "section" }, h("div", { class: "section-head" }, h("h2", {}, t("Open sign-up rounds")),
-        h("a", { href: "#/signups" }, t("See all"))), h("div", { class: "grid" }, open.map(signupCard))));
+    if (shown.length) {
+      const title = shown.every((s) => s.status === "open") ? t("Open sign-up rounds") : t("Sign-up rounds");
+      signupsHost.append(h("div", { class: "section" }, h("div", { class: "section-head" }, h("h2", {}, title),
+        h("a", { href: "#/signups" }, t("See all"))), h("div", { class: "grid" }, shown.map(signupCard))));
     }
   };
   const missingHost = h("div");

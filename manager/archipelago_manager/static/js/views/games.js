@@ -1,17 +1,19 @@
-import { h, clear, icon, openModal, toast, action, setText } from "../util.js";
+import { h, clear, icon, openModal, toast, action, setText, withNodes } from "../util.js";
 import { api, get, post, del, isAdmin, isOrganizer } from "../api.js";
-import { pageHeader, empty, stateBadge, chips, badge, controlButtons, copyField, checkbox, field, promptMissingGames, apVersionField,
+import { pageHeader, empty, stateBadge, chips, badge, banner, controlButtons, copyField, checkbox, field, promptMissingGames, apVersionField,
   gamesTabs, canLaunch, playButton, gameSelection, watchUrl } from "../components.js";
 import { t, tServer, plural } from "../i18n.js";
 import { every } from "../live.js";
+import { awaitsGame } from "./signups.js";
 
 export default async function render({ root, cleanup, isCurrent }) {
   const admin = isAdmin();
   const organizer = isOrganizer();  // adds games
-  let running = [], signature = "";
+  let running = [], rounds = [], signature = "";
   const openWorlds = new Set();  // the games whose whole list of worlds is shown, kept as the list is drawn anew
   // The parts of the page are shown and hidden rather than made anew, so the search keeps the focus while the list
   // changes underneath it.
+  const roundsHost = h("div");  // the sign-up rounds the player entered, until their game is here
   const emptyHost = h("div");
   const tabsHost = h("div");
   const none = h("p", { class: "muted", hidden: true }, t("No game is being played right now."));
@@ -40,16 +42,29 @@ export default async function render({ root, cleanup, isCurrent }) {
     h("div", { class: "row list-tools" }, h("div", { class: "grow list-search" }, search)), selection.bar, listHost);
 
   async function load(force = false) {
-    const games = await get("/api/games");
+    const [games, signups] = await Promise.all([get("/api/games"), get("/api/signups").catch(() => [])]);
     if (!isCurrent()) return;
-    const sig = JSON.stringify(games);
+    const waiting = signups.filter(awaitsGame).map((r) => ({ id: r.id, name: r.name, status: r.status }));
+    const sig = JSON.stringify([games, waiting]);
     if (!force && sig === signature) return;
     signature = sig;
+    rounds = waiting;
     draw(games);
   }
 
+  // A round is closed, or its game being generated: the game isn't here yet, but it's coming
+  function roundBanner(r) {
+    const round = h("a", { href: `#/signups/${r.id}`, class: "slot-name" }, r.name);
+    return h("div", { class: "page-banner" }, r.status === "generating"
+      ? banner("info", h("span", { class: "spinner" }), h("div", { class: "grow" },
+        withNodes(t("{round} is being generated. The game shows up here when it is ready."), { round })))
+      : banner("info", icon("calendar", 18), h("div", { class: "grow" },
+        withNodes(t("{round} is closed. Its game shows up here once it is generated."), { round }))));
+  }
+
   function draw(games) {
-    clear(emptyHost).append(games.length ? null : empty(t("No games here yet"),
+    clear(roundsHost).append(...rounds.map(roundBanner));
+    clear(emptyHost).append(games.length || rounds.length ? null : empty(t("No games here yet"),
       organizer ? t("Upload the zip of a pregenerated multiworld, or generate one from player configs.")
         : t("You will see a game here once an administrator adds you to one."),
       organizer ? h("button", { class: "btn primary", type: "button", onclick: action(uploadDialog) }, icon("upload", 14), t("Add a game")) : null,
@@ -150,7 +165,7 @@ export default async function render({ root, cleanup, isCurrent }) {
       : organizer ? t("Multiworlds you run or are part of.") : t("Multiworlds you are part of."),
       organizer ? h("button", { class: "btn primary", type: "button", onclick: action(uploadDialog) }, icon("upload", 14), t("Add a game")) : null,
       organizer ? h("a", { class: "btn", href: "#/generate" }, icon("zap", 14), t("Generate")) : null),
-    emptyHost, tabsHost, none, card);
+    roundsHost, emptyHost, tabsHost, none, card);
   await load(true);
   every(5000, () => load(), cleanup);
 }

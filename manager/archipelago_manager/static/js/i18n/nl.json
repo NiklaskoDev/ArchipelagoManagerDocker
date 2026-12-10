@@ -1557,6 +1557,8 @@
   "Accept": "Accepteren",
   "Decline": "Afwijzen",
   "The game of the sign-up round you entered shows up here once it is generated.": "Het spel van de aanmeldronde waaraan je meedoet, verschijnt hier zodra het gegenereerd is.",
+  "{round} is being generated. The game shows up here when it is ready.": "{round} wordt gegenereerd. Het spel verschijnt hier zodra het klaar is.",
+  "{round} is closed. Its game shows up here once it is generated.": "{round} is gesloten. Het spel verschijnt hier zodra het gegenereerd is.",
   "Friend request sent to {name}": "Vriendschapsverzoek naar {name} gestuurd",
   "Their user name": "Gebruikersnaam van de persoon",
   "User name": "Gebruikersnaam",

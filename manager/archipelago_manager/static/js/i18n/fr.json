@@ -1557,6 +1557,8 @@
   "Accept": "Accepter",
   "Decline": "Refuser",
   "The game of the sign-up round you entered shows up here once it is generated.": "La partie de la session d'inscription à laquelle vous participez apparaîtra ici une fois générée.",
+  "{round} is being generated. The game shows up here when it is ready.": "{round} est en cours de génération. La partie apparaîtra ici dès qu'elle sera prête.",
+  "{round} is closed. Its game shows up here once it is generated.": "{round} est close. Sa partie apparaîtra ici une fois générée.",
   "Friend request sent to {name}": "Demande d'ami envoyée à {name}",
   "Their user name": "Nom d'utilisateur de la personne",
   "User name": "Nom d'utilisateur",

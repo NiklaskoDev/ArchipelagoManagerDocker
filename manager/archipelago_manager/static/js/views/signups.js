@@ -5,6 +5,10 @@ import { openSignupForm, signupBadge, deadlineText } from "./signup.js";
 import { t, plural } from "../i18n.js";
 import { every } from "../live.js";
 
+// A round the player entered whose game isn't there yet: closed, or being generated. It stays in sight until the game
+// replaces it (the dashboard, views/games.js).
+export const awaitsGame = (s) => s.my_entry_count > 0 && (s.status === "closed" || s.status === "generating");
+
 export function signupCard(s) {
   return h("div", { class: "card game-card" },
     h("div", { class: "card-head" },
