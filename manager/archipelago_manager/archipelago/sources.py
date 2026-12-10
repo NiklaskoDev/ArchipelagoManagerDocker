@@ -226,7 +226,7 @@ async def check(source_id: int) -> None:
         game = source["game"] or source["repo"]
         if notify.emit("apworld_update", notify.tr("New version of {game}: {tag}", game=game, tag=source["latest_tag"]),
                        notify.tr("{repo} published {latest}; this server has {installed}. An administrator can install "
-                                 "it on the Custom games page.", repo=notify.md(source["repo"]),
+                                 "it on the Custom AP Worlds page.", repo=notify.md(source["repo"]),
                                  latest=notify.md(source["latest_tag"]), installed=notify.md(source["installed_tag"])),
                        url=notify.link("/worlds"), color="info"):
             db.execute("UPDATE apworld_sources SET announced_tag = ? WHERE id = ?", (source["latest_tag"], source_id))

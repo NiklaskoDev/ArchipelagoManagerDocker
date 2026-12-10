@@ -117,10 +117,10 @@ MESSAGES = {
         "{user} wil [{repo}](https://github.com/{path}) toevoegen, release {tag} ({file}). Er wordt niets gedownload "
         "tot een beheerder het goedkeurt.",
     "New version of {game}: {tag}": "Nieuwe versie van {game}: {tag}",
-    "{repo} published {latest}; this server has {installed}. An administrator can install it on the Custom games "
+    "{repo} published {latest}; this server has {installed}. An administrator can install it on the Custom AP Worlds "
     "page.":
         "{repo} heeft {latest} gepubliceerd; deze server heeft {installed}. Een beheerder kan het installeren op de "
-        "pagina Eigen spellen.",
+        "pagina Eigen AP Worlds.",
 
     # Archipelago updates
     "Archipelago {version} is available": "Archipelago {version} is beschikbaar",

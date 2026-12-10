@@ -248,7 +248,7 @@ export default async function render({ root, query, isCurrent }) {
   if (allToggle) allToggle.input.onchange = () => { showAll = allToggle.input.checked; load(); };
 
   root.append(
-    pageHeader(admin ? t("Player configs") : t("My configs"), t("YAML files that describe how each player's game is randomized."),
+    pageHeader(admin ? t("Player YAMLs") : t("My YAMLs"), t("YAML files that describe how each player's game is randomized."),
       allToggle,
       h("button", { class: "btn", type: "button", onclick: pickFiles }, icon("upload", 14), t("Upload YAML")),
       h("a", { class: "btn primary", href: "#/configs/new" }, icon("plus", 14), t("New config"))),

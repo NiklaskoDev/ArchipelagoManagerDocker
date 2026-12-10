@@ -87,9 +87,9 @@ export default async function render({ root, isCurrent }) {
   // administrators: every custom game in the library; players: the ones they submitted (the overview above has the rest)
   function drawCustom(data) {
     clear(customHost);
-    const head = h("div", { class: "section-head" }, h("h2", {}, admin ? t("Custom games in the library") : t("Your submissions")));
+    const head = h("div", { class: "section-head" }, h("h2", {}, admin ? t("Custom AP Worlds in the library") : t("Your submissions")));
     if (!data.items.length) {
-      customHost.append(head, empty(admin ? t("No custom games yet") : t("You have not submitted a game yet"),
+      customHost.append(head, empty(admin ? t("No custom AP Worlds yet") : t("You have not submitted a game yet"),
         t("Games that are not part of Archipelago itself come as .apworld files. Add one to generate for it or to share it with players."),
         canSubmitApworld() ? h("button", { class: "btn primary", type: "button", onclick: () => uploadApworldModal({ onDone: load }) },
           icon("upload", 14), admin ? t("Add APWorld") : t("Submit APWorld")) : null));
@@ -147,7 +147,7 @@ export default async function render({ root, isCurrent }) {
   }
 
   root.append(
-    pageHeader(t("Custom games"), t("Games outside of Archipelago's own list are added as .apworld files."),
+    pageHeader(t("Custom AP Worlds"), t("Games outside of Archipelago's own list are added as .apworld files."),
       canSubmitApworld() ? h("button", { class: "btn", type: "button", onclick: () => githubSourceModal({ onDone: load }) },
         icon("external", 14), t("From GitHub")) : null,
       canSubmitApworld() ? h("button", { class: "btn primary", type: "button", onclick: () => uploadApworldModal({ onDone: load }) },

@@ -283,7 +283,7 @@ async function renderPicker(root) {
     clear(list).append(...templates.filter((tpl) => tpl.game.toLowerCase().includes(q)).map((tpl) =>
       h("a", { class: "tile", href: `#/configs/new?game=${encodeURIComponent(tpl.game)}${tpl.form ? "" : "&yaml=1"}`, style: { color: "inherit" } },
         h("div", {}, tpl.game), tpl.source === "custom" ? badge(t("custom"), "accent") : null)));
-    if (!list.childElementCount) list.append(h("p", { class: "muted" }, t("No game matches. Custom games can be added under “Custom games”.")));
+    if (!list.childElementCount) list.append(h("p", { class: "muted" }, t("No game matches. More games can be added as AP Worlds under “Custom AP Worlds”.")));
   };
   search.oninput = draw;
   draw();

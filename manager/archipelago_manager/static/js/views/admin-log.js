@@ -35,7 +35,7 @@ const ACTIONS = {
   "rom.upload": () => t("Uploaded a base ROM"), "rom.delete": () => t("Removed a base ROM"),
 };
 const AREAS = [["", () => t("Everything")], ["game", () => t("Games")], ["slot", () => t("Slots")], ["job", () => t("Generation")],
-  ["signup", () => t("Sign-up rounds")], ["user", () => t("Users")], ["settings", () => t("Settings")], ["apworld", () => t("Custom games")],
+  ["signup", () => t("Sign-up rounds")], ["user", () => t("Users")], ["settings", () => t("Settings")], ["apworld", () => t("Custom AP Worlds")],
   ["source", () => t("GitHub repositories")], ["config", () => t("Configs")], ["rom", () => t("Base ROMs")], ["system", () => t("System")]];
 const DETAIL_KEYS = { changed: () => t("changed"), command: () => t("command"), slot: () => t("slot"), role: () => t("role"),
   disabled: () => t("disabled"), password: () => t("password"), discord: () => t("Discord"), game: () => t("game"),

@@ -150,7 +150,7 @@ export default async function render({ root, isCurrent }) {
     const modal = openModal({ title: t("Add a user"),
       body: h("div", { class: "stack" }, field(t("Username"), username),
         field(t("Password"), pw, t("At least 8 characters. Share it with the user; they can change it after signing in.")),
-        field(t("Role"), role, t("Organizers add games, generate and open sign-up rounds, and run those. Users, settings, custom games and ROMs stay with the administrators."))),
+        field(t("Role"), role, t("Organizers add games, generate and open sign-up rounds, and run those. Users, settings, custom AP Worlds and ROMs stay with the administrators."))),
       actions: [h("button", { class: "btn", type: "button", onclick: () => modal.close() }, t("Cancel")), save] });
   }
 

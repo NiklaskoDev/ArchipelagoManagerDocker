@@ -115,7 +115,7 @@ connections can be [encrypted](docs/configuration.md#encrypted-game-connections)
   tokens.
 - **[Running the server](docs/admins.md)**: for administrators and organizers: generating, hosting and running games,
   sign-up rounds, users and settings.
-- **[Custom games and base ROMs](docs/custom-games.md)**: adding APWorlds, also from GitHub releases, and the ROMs some
+- **[Custom AP Worlds and base ROMs](docs/custom-games.md)**: adding APWorlds, also from GitHub releases, and the ROMs some
   games need.
 - **[Data, updates and troubleshooting](docs/maintenance.md)**: what is kept where and how to back it up, updating, and
   what to do when something goes wrong.

@@ -120,7 +120,7 @@ await admin.locator("tbody tr", { hasText: "gwen.yaml" }).waitFor();
 await expectText(admin, "broken.yaml");  // error toast for the unusable file
 log("uploaded 3 files: 2 accepted, the broken one reported");
 // a config for a game the server lacks immediately prompts for the APWorld ...
-const prompt = admin.locator(".modal", { hasText: "Custom game needed" });
+const prompt = admin.locator(".modal", { hasText: "Custom AP World needed" });
 await prompt.waitFor();
 await prompt.getByText("Used by config custom.yaml").waitFor();
 await shot(admin, "missing-game-prompt");
@@ -179,13 +179,13 @@ if (!(await admin.inputValue("textarea.editor")).includes("accessibility: minima
 log("a saved config opens in the form; a change there is saved into the YAML");
 admin.once("dialog", (d) => d.accept());  // the unsaved-changes guard
 await admin.fill("textarea.editor", "name: Tmpl\ngame: ChecksFinder\nChecksFinder: {}\n# edited\n");
-await admin.getByRole("link", { name: "My configs" }).click();
+await admin.getByRole("link", { name: "My YAMLs" }).click();
 await admin.waitForURL(/#\/configs$/);
 log("leaving with unsaved changes asks for confirmation");
 
-// custom games --------------------------------------------------------------------------------------------------------
+// custom AP Worlds ----------------------------------------------------------------------------------------------------
 await nav(admin, "#/worlds");
-await expectText(admin, "No custom games yet");
+await expectText(admin, "No custom AP Worlds yet");
 await expectText(admin, "Supported games");
 await admin.getByRole("button", { name: "Add APWorld" }).first().click();
 dialog = admin.locator(".modal");

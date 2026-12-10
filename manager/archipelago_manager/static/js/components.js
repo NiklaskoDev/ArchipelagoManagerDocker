@@ -446,7 +446,7 @@ export function promptMissingGames(items, onChange) {
   const body = h("div", { class: "stack" },
     h("p", {}, plural(full.length, "This game is not installed on the server:", "These games are not installed on the server:")),
     missingGamesPanel(full, () => { modal.close(); onChange?.(); }));
-  const modal = openModal({ title: t("Custom game needed"), body,
+  const modal = openModal({ title: t("Custom AP World needed"), body,
     actions: [h("button", { class: "btn", type: "button", onclick: () => modal.close() }, t("Not now"))] });
 }
 

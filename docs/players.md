@@ -2,7 +2,7 @@
 
 What players do in the web UI: their configs, their games and slots, the tracker, the text client, and more.
 
-1. **My configs** → upload your YAML, or *New config* and pick your game: its options open as a form (see
+1. **My YAMLs** → upload your YAML, or *New config* and pick your game: its options open as a form (see
    [The options form](#the-options-form)). The editor checks the file when you save and tells you what is wrong. The
    player name is the slot name in the game. The search above the list finds a config by its file, player name or game.
    - *Check* next to a config asks Archipelago whether the generator would take it, without generating anything, and
@@ -137,7 +137,7 @@ with each other alone, and generate games with each other in (see *Generating yo
 friends** (also those you add later), or to **only the friends you choose**; the same dialog changes that later or
 *Stop sharing*. The badge next to the config says who sees it. Ending a friendship stops sharing by name between the
 two of you; a config shared with that friend alone is then no longer shared at all. Configs others share with you are
-listed under **Shared by players** on **My configs** (also reachable from *New config*), with your friends' marked
+listed under **Shared by players** on **My YAMLs** (also reachable from *New config*), with your friends' marked
 *friend*: look at one, download it, or *Copy* it into your own configs. The copy asks for your player name and puts it into the
 file in place of the original one (everything else, comments included, stays as it is); a file with several players is
 copied as it is, so change the names in the editor. The copy is yours: neither the copy nor the original changes when
