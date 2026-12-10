@@ -124,6 +124,26 @@ def test_repeated_player_names_are_numbered(admin, make_user):
     assert admin.post("/api/jobs", json={"config_ids": [arch]}).status_code == 400
 
 
+def test_slots_are_numbered_in_the_alphabetical_order_of_their_players(admin):
+    """The player files are named after their players, so the generator, which reads them sorted by file name, numbers
+    the slots alphabetically, not in the order of the configs' names. A config whose player has no name of their own
+    keeps its name for the file, which the generator gives that player."""
+    configs = [cfg(admin, "A config", content=player_yaml("Zed")),
+               cfg(admin, "B config", content=player_yaml("alpha", "APQuest")),
+               cfg(admin, "C config", content=player_yaml("Mike")),
+               cfg(admin, "Bravo", content="game: ChecksFinder\nChecksFinder: {}\n"),
+               cfg(admin, "D config", content=player_yaml("Zed", "APQuest"))]  # the same name: the second one is Zed2
+    job = run_job(admin, configs)
+    assert job["status"] == "succeeded", job
+    assert [p["filename"] for p in job["players"]] == ["Zed.yaml", "alpha.yaml", "Mike.yaml", "Bravo-cfg.yaml",
+                                                       "Zed_2.yaml"]
+    slots = admin.get(f"/api/games/{job['game_id']}").json()["slots"]
+    assert [(s["slot"], s["name"]) for s in slots] == [(1, "alpha"), (2, "Bravo-cfg"), (3, "Mike"), (4, "Zed"),
+                                                        (5, "Zed2")]
+    assert {s["name"]: s["game"] for s in slots}["Zed2"] == "APQuest"  # the one picked second
+    admin.delete(f"/api/games/{job['game_id']}")
+
+
 def test_generation_failure_is_reported_readably(admin):
     bad = cfg(admin, "Broken", content="name: Broken\ngame: APQuest\nAPQuest:\n  player_sprite: banana\n")
     job = run_job(admin, [bad])

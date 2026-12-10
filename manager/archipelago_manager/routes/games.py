@@ -14,6 +14,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from ..games import activity, backups, gamepaths, gamestore, ggimport, history, reminders, schedule, spectate, tls, visits, textclient
+from ..accounts import friends
 from ..archipelago import apbridge, versions
 from ..core import audit, db, ics, settings as app_settings
 from ..generation import limits
@@ -117,7 +118,8 @@ def _slots_for(game_ids: list[int]) -> dict[int, list[sqlite3.Row]]:
     if not game_ids:
         return {}
     marks = ",".join("?" * len(game_ids))
-    rows = db.query(f"SELECT s.*, u.username AS owner, o.username AS handover_to_name FROM game_slots s "
+    rows = db.query(f"SELECT s.*, u.username AS owner, u.disabled AS owner_disabled, o.username AS handover_to_name "
+                    f"FROM game_slots s "
                     f"LEFT JOIN users u ON u.id = s.user_id LEFT JOIN users o ON o.id = s.handover_to "
                     f"WHERE s.game_id IN ({marks}) ORDER BY s.game_id, s.slot", game_ids)
     grouped: dict[int, list[sqlite3.Row]] = {}
@@ -283,6 +285,7 @@ async def _detail(game_id: int, user: sqlite3.Row, request: Request) -> dict:
 
     # With "one slot each", someone who already has a slot cannot claim another one.
     may_claim = bool(row["claimable"]) and not (row["single_claim"] and summary["my_slots"])
+    standing = friends.standings(user["id"])
     slot_items = []
     for s in slots:
         p = progress.get(s["slot"], {})
@@ -298,6 +301,10 @@ async def _detail(game_id: int, user: sqlite3.Row, request: Request) -> dict:
             "player_status": s["player_status"], "status_note": s["status_note"], "status_at": s["status_at"],
             "handover": handover_json(s, row, user, summary["my_slots"]),
             "files": files_by_slot.get(s["slot"], []),
+            # the viewer and the slot's owner (accounts/friends.py): "friends", "asked", "asked_you" or "none", for a
+            # button to add them; None for the viewer's own slots, those without an owner and disabled accounts
+            "friend": None if s["user_id"] in (None, user["id"]) or s["owner_disabled"]
+            else standing.get(s["user_id"], "none"),
         })
     shared = [_file_json(f) for f in visible_files if not (f["slot"] is not None and f["kind"] == "patch")]
     total = sum(s["locations"] for s in slots if s["type"] == 1)

@@ -320,6 +320,29 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
     });
   }
 
+  // Next to the owner of someone else's slot: ask them to be friends, answer their request, or what it is already
+  // (accounts/friends.py). Friends share configs with each other alone and generate games together.
+  function friendControl(slot) {
+    const name = slot.owner;
+    if (slot.friend === "none") {
+      return h("button", { class: "btn sm ghost", type: "button", title: t("Send {name} a friend request", { name }), onclick: action(async () => {
+        const result = await post("/api/friends", { username: name });
+        toast(result.status === "accepted" ? t("You and {name} are friends now", { name }) : t("Friend request sent to {name}", { name }), "success");
+        await refresh();
+      }) }, icon("userPlus", 14), t("Add friend"));
+    }
+    if (slot.friend === "asked_you") {
+      return h("button", { class: "btn sm primary", type: "button", title: t("{name} sent you a friend request", { name }), onclick: action(async () => {
+        await post(`/api/friends/${slot.user_id}/accept`);
+        toast(t("You and {name} are friends now", { name }), "success");
+        await refresh();
+      }) }, icon("check", 14), t("Accept friend request"));
+    }
+    if (slot.friend === "asked") return h("span", { class: "muted small", title: t("Waiting for an answer") }, t("Friend request sent"));
+    if (slot.friend === "friends") return badge(t("friend"), "muted");
+    return null;
+  }
+
   function ownerCell(slot) {
     if (slot.type !== 1) return h("span", { class: "muted" }, "—");
     if (manage) {
@@ -334,10 +357,14 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
             "Copied {n} config files from this game into the user's library"), "success");
         } catch (err) { toast(err.message, "error"); applyGame(await get(`/api/games/${id}`)); }
       };
-      return h("div", { class: "stack tight" }, sel, handoverLine(slot));
+      const add = friendControl(slot);
+      return h("div", { class: "stack tight" }, add ? h("div", { class: "row owner-line" }, sel, add) : sel, handoverLine(slot));
     }
     if (slot.mine) return h("strong", {}, t("You"));  // what they do with it is under Connect
-    if (slot.owner) return slot.handover ? h("div", { class: "stack tight" }, h("span", {}, slot.owner), handoverLine(slot)) : slot.owner;
+    if (slot.owner) {
+      const line = h("div", { class: "row owner-line" }, h("span", {}, slot.owner), friendControl(slot));
+      return slot.handover ? h("div", { class: "stack tight" }, line, handoverLine(slot)) : line;
+    }
     if (slot.claimable) {
       return h("button", { class: "btn sm primary", type: "button", onclick: action(async () => {
         const result = await post(`/api/games/${id}/slots/${slot.slot}/claim`);

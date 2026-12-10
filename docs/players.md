@@ -19,8 +19,9 @@ What players do in the web UI: their configs, their games and slots, the tracker
    - A game's page has three tabs. **Play**: *Connect* (the address, the password, and your slot with its files and
      what you do with it; and the spectator page and its overlay for OBS, if the game has a spectator link, to pass on
      or to put in your stream), *Your tracker*, and *Chat and activity*. **Players**: everyone's slots, with their owner,
-     progress and status, and *Progress over time*. **Manage**, for whoever runs the game. The address keeps the tab,
-     so a link or a reload opens the same one.
+     progress and status, and *Progress over time*. *Add friend* next to an owner sends them a friend request (*Accept
+     friend request* when they asked you first; *friend* when you are friends already). **Manage**, for whoever runs
+     the game. The address keeps the tab, so a link or a reload opens the same one.
 3. Download your patch file(s), patch your game, and connect with the Archipelago client of your game. If the game is
    *Asleep*, opening its page wakes it up: connect once it shows *Running*. When there was no port free for it while
    it slept, it may come back on a different port, so take the address from the page.
@@ -126,7 +127,7 @@ generate with *start the server when done* while another of yours runs is genera
 administrators have none of these limits, and they can start a game of yours while another one runs.
 
 **Friends:** *Friends* in the user menu (top right) opens the page where you add someone by their user name (as it
-shows next to their slots). They see your request on their dashboard and on their **Friends** page, and the user button
+shows next to their slots), or *Add friend* next to their slot on a game's **Players** tab. They see your request on their dashboard and on their **Friends** page, and the user button
 counts the requests waiting for them; once they accept you are friends; asking someone who has
 asked you already accepts their request. *Take back* withdraws a request of yours, *Decline* turns one down, *Remove*
 ends a friendship. **People you played with** suggests those who had slots in your games. Friends can share configs

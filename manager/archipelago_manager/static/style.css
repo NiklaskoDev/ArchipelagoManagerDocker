@@ -375,6 +375,10 @@ table.table { width: 100%; border-collapse: collapse; }
 a.menu-item, a.menu-item:hover { text-decoration: none; }
 .play-menu { min-width: 220px; text-align: left; white-space: normal; overflow-y: auto; }
 .play-menu .menu-item > svg { flex: none; color: var(--muted); }
+/* a slot's owner and the button to add them as a friend (views/game.js friendControl): on one line, also beside the
+   owner select of whoever runs the game */
+.owner-line { gap: 8px; }
+.owner-line > select.input { flex: 1 1 140px; width: auto; min-width: 0; }
 /* the name of a game in a list of them: room for a long one */
 .table td.game-cell { min-width: 200px; }
 .table td.server-cell { min-width: 190px; }

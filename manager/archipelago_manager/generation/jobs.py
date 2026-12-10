@@ -96,19 +96,30 @@ def prepare_players(config_ids: list[int], user: sqlite3.Row, *, is_admin: bool,
 
 def prepare_player(config_id: int | None, user_id: int | None, label: str, data: bytes,
                    used_filenames: set[str]) -> PreparedPlayer:
-    """Checks one player file on its own. `used_filenames` collects the file names given out so far."""
-    stem = yamlinfo.safe_filename(Path(label).stem, "player")
-    filename, counter = f"{stem}.yaml", 2
-    while filename.lower() in used_filenames or filename.lower() in ("meta.yaml", "weights.yaml"):
-        filename = f"{stem}-{counter}.yaml"
-        counter += 1
-    used_filenames.add(filename.lower())
+    """Checks one player file on its own. `used_filenames` collects the file names given out so far.
+
+    The file is named after its player. The generator takes the files sorted by name and numbers the slots in that
+    order, so a game's slots come out in the alphabetical order of their players; a file of several players keeps
+    them together, in its own order, where its first player falls. A file with a player who has no name of their own
+    is named after the config instead, as the generator gives such a player the name of their file."""
+    label_stem = yamlinfo.safe_filename(Path(label).stem, "player")
     try:
-        info = yamlinfo.analyze(yamlinfo.decode_text(data), fallback_name=Path(filename).stem)
+        text = yamlinfo.decode_text(data)
+        info = yamlinfo.analyze(text, fallback_name=label_stem)
     except yamlinfo.YamlError as e:
         raise JobRequestError(f"'{label}' is not valid: {e}") from None
     if info.problems:
         raise JobRequestError(f"'{label}' cannot be generated: {info.problems[0]}")
+    named = all(doc.raw_name is not None for doc in info.docs)
+    stem = yamlinfo.safe_filename(info.docs[0].name or info.docs[0].raw_name, label_stem) if named else label_stem
+    filename, counter = f"{stem}.yaml", 2
+    while filename.lower() in used_filenames or filename.lower() in ("meta.yaml", "weights.yaml"):
+        # "_" sorts after ".": of two players of the same name, the one picked first comes first, and keeps the name
+        filename = f"{stem}_{counter}.yaml"
+        counter += 1
+    used_filenames.add(filename.lower())
+    if not named and Path(filename).stem != label_stem:  # numbered: the generator names the player that way
+        info = yamlinfo.analyze(text, fallback_name=Path(filename).stem)
     return PreparedPlayer(config_id, user_id, label, filename, data, info)
 
 
