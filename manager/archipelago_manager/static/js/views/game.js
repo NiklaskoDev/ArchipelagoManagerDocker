@@ -1,7 +1,7 @@
 import { h, clear, icon, toast, action, confirmDialog, openModal, fmtBytes, fmtAgo, fmtDate, fmtUntil, fmtSpan, shortName,
          toLocalInput, fromLocalInput, withNodes, setText, copyText } from "../util.js";
 import { api, get, post, patch, del, isAdmin, canGenerate, state } from "../api.js";
-import { stateBadge, badge, chips, progressBar, copyField, copyButton, controlButtons, banner, field, checkbox, select,
+import { stateBadge, badge, chips, progressBar, progressLabelChars, copyField, copyButton, controlButtons, banner, field, checkbox, select,
          missingGamesPanel, isActive, serverOptionsForm, deliveryStatus, canLaunch, launchButton, watchUrl, dropdown } from "../components.js";
 import { t, tServer, plural, lang, live } from "../i18n.js";
 import { textClientSection } from "../textclient.js";
@@ -378,6 +378,7 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
 
   function drawSlots() {
     const rows = game.slots;
+    const labelChars = progressLabelChars(rows.filter((s) => s.type === 1).map((s) => [s.checked, s.locations]));
     // the players get their own files under Connect; whoever runs the game hands out everyone's
     const heads = ["#", t("Player"), t("Game"), t("Owner"), t("Progress"), t("Status"), manage ? t("Files") : null].filter(Boolean);
     clear(slotsHost).append(h("div", { class: "section" },
@@ -389,7 +390,7 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
           h("td", {}, h("span", { class: "slot-name" }, s.name), s.mine ? [" ", badge(t("you"), "accent")] : null),
           h("td", {}, s.game),
           h("td", {}, ownerCell(s)),
-          h("td", {}, s.type === 1 ? progressBar(s.checked, s.locations, { compact: true }) : h("span", { class: "muted" }, "—")),
+          h("td", {}, s.type === 1 ? progressBar(s.checked, s.locations, { compact: true, labelChars }) : h("span", { class: "muted" }, "—")),
           h("td", {}, statusCell(s)),
           manage ? h("td", {}, s.files.length ? h("div", { class: "stack tight" }, s.files.map(fileButton))
             : h("span", { class: "muted" }, s.type === 1 ? t("no file") : "")) : null))))),

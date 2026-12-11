@@ -116,13 +116,19 @@ export function dropdown(button, menu, { onOpen = null, stretch = null } = {}) {
   return wrap;
 }
 
-export function progressBar(value, total, { compact = false } = {}) {
+const progressText = (value, total) => (total ? `${value} / ${total}` : "—");
+
+// The bar takes the room its "checked / total" leaves. In a table, labelChars (progressLabelChars of the column)
+// gives every label the room of the longest, so all the bars of the column have the same length.
+export function progressBar(value, total, { compact = false, labelChars = 0 } = {}) {
   const pct = total ? Math.min(100, (value / total) * 100) : 0;
   return h("div", { class: `progress-wrap ${compact ? "compact" : ""}` },
     h("div", { class: "progress", role: "progressbar", "aria-valuemin": 0, "aria-valuemax": total, "aria-valuenow": value },
       h("div", { class: `bar ${pct >= 100 ? "done" : ""}`, style: { width: `${pct}%` } })),
-    h("span", { class: "progress-label" }, total ? `${value} / ${total}` : "—"));
+    h("span", { class: "progress-label", style: labelChars ? { minWidth: `${labelChars}ch` } : null }, progressText(value, total)));
 }
+
+export const progressLabelChars = (pairs) => Math.max(0, ...pairs.map(([value, total]) => progressText(value, total).length));
 
 export function copyButton(text, label = t("Copied")) {
   return h("button", { class: "btn ghost icon-only sm", type: "button", title: t("Copy"), "aria-label": t("Copy"),

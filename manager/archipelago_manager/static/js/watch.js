@@ -2,7 +2,7 @@
 // see it, without signing in (spectate.py on the server). It has no address, password or user names, only the slots.
 import { h, clear, fmtUntil } from "./util.js";
 import { get, ApiError } from "./api.js";
-import { stateBadge, badge, progressBar, banner } from "./components.js";
+import { stateBadge, badge, progressBar, progressLabelChars, banner } from "./components.js";
 import { progressSection, playedText, raceTime } from "./progresschart.js";
 import { activitySection } from "./feed.js";
 import { t } from "./i18n.js";
@@ -99,6 +99,7 @@ function drawPage() {
     h("div", { class: "watch-clock" }, clockLabel, clockValue)));
   tick();
   const goal = raceStart() != null ? t("Race time") : t("Goal");
+  const labelChars = progressLabelChars(data.players.map((p) => [p.checked, p.total]));
   clear(playersHost).append(h("div", { class: "section-head" }, h("h2", {}, t("Players"))),
     h("div", { class: "card flush table-wrap" }, h("table", { class: "table" },
       h("thead", {}, h("tr", {}, ["#", t("Player"), t("Game"), t("Progress"), t("Status"), goal].map((text) => h("th", {}, text)))),
@@ -106,7 +107,7 @@ function drawPage() {
         h("td", { class: "muted" }, p.goal_at != null ? String(i + 1) : ""),
         h("td", {}, h("span", { class: "slot-name" }, p.name)),
         h("td", {}, p.game),
-        h("td", {}, progressBar(p.checked, p.total, { compact: true })),
+        h("td", {}, progressBar(p.checked, p.total, { compact: true, labelChars })),
         h("td", {}, statusCell(p)),
         h("td", { class: "mono" }, p.goal_at != null ? result(p) : h("span", { class: "muted" }, "—"))))))));
   drawChart();
