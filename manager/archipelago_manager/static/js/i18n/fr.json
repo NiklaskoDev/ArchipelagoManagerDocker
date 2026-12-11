@@ -612,6 +612,7 @@
   "Players can start, stop and restart the games they are in": "Les joueurs peuvent démarrer, arrêter et redémarrer les parties auxquelles ils participent",
   "Players can upload their YAML files under “My YAMLs”.": "Les joueurs peuvent charger leurs fichiers YAML sous « Mes YAML ».",
   "Players in the chart": "Joueurs dans le graphique",
+  "Total": "Total",
   "Players may claim only one slot each": "Chaque joueur ne peut prendre qu'un seul slot",
   "Players need a YAML file that describes how their game should be randomized. Upload yours or create one here.": "Les joueurs ont besoin d'un fichier YAML qui décrit comment leur jeu doit être randomisé. Chargez le vôtre ou créez-en un ici.",
   "Players need it to connect": "Les joueurs en ont besoin pour se connecter",

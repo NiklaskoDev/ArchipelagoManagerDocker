@@ -312,6 +312,7 @@ table.table { width: 100%; border-collapse: collapse; }
 .chart .axis-label { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
 .chart .series { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .chart .series.dim { opacity: .25; }
+.chart .series.total { stroke-width: 3; }
 .chart .marker { stroke: var(--surface); stroke-width: 2; }
 .chart .crosshair { stroke: var(--muted); stroke-width: 1; shape-rendering: crispEdges; }
 .chart-tip { position: absolute; top: 0; pointer-events: none; background: var(--surface); border: 1px solid var(--border);
@@ -320,6 +321,7 @@ table.table { width: 100%; border-collapse: collapse; }
 .chart-tip .row-line { display: flex; align-items: center; gap: 8px; line-height: 1.6; }
 .chart-tip .value { font-weight: 600; min-width: 3.2em; font-variant-numeric: tabular-nums; }
 .chart-tip .name { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chart-tip .row-line.total { border-bottom: 1px solid var(--border); padding-bottom: 2px; margin-bottom: 2px; }
 .line-key { display: inline-block; flex: none; vertical-align: middle; width: 18px; height: 6px; }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: .85rem; color: var(--muted); }
 .legend button { all: unset; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; border-radius: 4px; padding: 1px 2px; }
