@@ -39,7 +39,7 @@ export default async function render({ root, cleanup, isCurrent }) {
     if (!list.length) {
       host.append(empty(t("No sign-up rounds yet"),
         organizer ? t("Open a round: players enter their YAML until the deadline, then the game is generated from all entries.")
-              : t("When an administrator opens a round, you can enter your config here."),
+              : t("When an administrator opens a round, you can enter your YAML here."),
         organizer ? h("button", { class: "btn primary", type: "button", onclick: create }, icon("plus", 14), t("New round")) : null));
       return;
     }

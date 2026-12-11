@@ -122,7 +122,7 @@ log("uploaded 3 files: 2 accepted, the broken one reported");
 // a config for a game the server lacks immediately prompts for the APWorld ...
 const prompt = admin.locator(".modal", { hasText: "Custom AP World needed" });
 await prompt.waitFor();
-await prompt.getByText("Used by config custom.yaml").waitFor();
+await prompt.getByText("Used by YAML custom.yaml").waitFor();
 await shot(admin, "missing-game-prompt");
 await prompt.getByRole("button", { name: "Not now" }).click();
 await admin.locator(".modal").waitFor({ state: "detached" });
@@ -132,7 +132,7 @@ await shot(admin, "configs");
 log("config for an uninstalled game prompts for the APWorld and stays flagged on the page");
 
 // new config in the options form ---------------------------------------------------------------------------------------
-await admin.getByRole("link", { name: "New config" }).first().click();
+await admin.getByRole("link", { name: "New YAML" }).first().click();
 await admin.waitForSelector("a.tile");
 await admin.fill("input[type=search]", "checksf");
 await admin.locator("a.tile", { hasText: "ChecksFinder" }).click();
@@ -504,7 +504,7 @@ await user.getByRole("link", { name: "Join" }).first().click();
 await user.waitForURL(/#\/signups\/\d+$/);
 await user.locator("input[type=file][accept='.yaml,.yml']").setInputFiles({
   name: "garth-round.yaml", mimeType: "text/yaml", buffer: Buffer.from("name: Garth\ngame: ChecksFinder\nChecksFinder: {}\n") });
-await expectText(user, "Uploaded to your configs and entered");
+await expectText(user, "Uploaded to your YAMLs and entered");
 await user.locator("h2", { hasText: "Your entry" }).waitFor();
 await shot(user, "signup-entered");
 log("player joins from the dashboard by uploading a YAML");
@@ -541,10 +541,10 @@ await sharedRow.locator(".badge", { hasText: "friend" }).waitFor();
 await sharedRow.getByRole("button", { name: "garth-round.yaml" }).click();
 await admin.waitForFunction(() => document.querySelector(".modal textarea")?.value.includes("name: Garth"));
 await shot(admin, "shared-preview");
-await admin.locator(".modal").getByRole("button", { name: "Copy to my configs" }).click();
+await admin.locator(".modal").getByRole("button", { name: "Copy to my YAMLs" }).click();
 await admin.locator(".modal").getByLabel("Your player name").fill("BossCopy");
 await admin.locator(".modal").getByRole("button", { name: "Copy", exact: true }).click();
-await expectText(admin, "Copied to your configs");
+await expectText(admin, "Copied to your YAMLs");
 await admin.waitForURL(/#\/configs\/\d+$/);
 await nav(admin, "#/configs");
 await admin.locator("tbody tr", { hasText: "BossCopy" }).first().waitFor();
@@ -651,12 +651,12 @@ await romCard.locator("tbody tr", { hasText: "A Link to the Past" }).getByRole("
 await admin.locator(".modal", { hasText: "Base ROM for A Link to the Past" }).getByRole("button", { name: "Cancel" }).click();
 log("the base ROMs the games need are listed, with an upload for each");
 await admin.getByLabel("Anyone who can open this page may create an account").check();
-await admin.getByLabel("Users can generate games from their own configs").check();
+await admin.getByLabel("Users can generate games from their own YAMLs").check();
 await admin.getByRole("button", { name: "Save settings" }).first().click();
 await expectText(admin, "Settings saved");
 await admin.reload();
 await admin.waitForSelector("#view .card");
-if (!(await admin.getByLabel("Users can generate games from their own configs").isChecked())) problems.push("setting did not persist");
+if (!(await admin.getByLabel("Users can generate games from their own YAMLs").isChecked())) problems.push("setting did not persist");
 if (!(await admin.getByLabel("Let players be mentioned").isChecked())) problems.push("mentions are not allowed by default");
 if (!(await admin.getByLabel("A player says they are stuck").isChecked())) problems.push("stuck players are not announced by default");
 await shot(admin, "settings");

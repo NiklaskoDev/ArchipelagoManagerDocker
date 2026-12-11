@@ -62,7 +62,7 @@ def check_generation(user: sqlite3.Row, worlds: int) -> None:
     if user["role"] != "user":
         return
     if worlds > MAX_WORLDS:
-        raise LimitError(f"A game you generate can have at most {MAX_WORLDS} worlds, and these configs hold {worlds}")
+        raise LimitError(f"A game you generate can have at most {MAX_WORLDS} worlds, and these YAMLs hold {worlds}")
     if unfinished(user["id"]) >= MAX_UNFINISHED:
         raise LimitError(f"You already have {MAX_UNFINISHED} unfinished games of your own (counting those being "
                          f"generated). Move one to the archive before you generate another.")

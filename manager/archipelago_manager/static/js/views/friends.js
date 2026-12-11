@@ -74,14 +74,14 @@ export default async function render({ root, cleanup, isCurrent }) {
     clear(friendsHost).append(h("div", { class: "section-head" }, h("h2", {}, t("Your friends"))));
     if (!data.friends.length) {
       friendsHost.append(empty(t("No friends yet"),
-        t("Add the people you play with. Once they accept, you can share configs with them alone and generate games with them in.")));
+        t("Add the people you play with. Once they accept, you can share YAMLs with them alone and generate games with them in.")));
     } else {
       friendsHost.append(list(data.friends.map((f) => h("div", { class: "row spread" },
         person(f, t("friends since {date}", { date: fmtDate(f.since) }),
-          f.shared_configs ? h("a", { href: "#/configs?shared=1" }, plural(f.shared_configs, "shares {n} config with you", "shares {n} configs with you")) : null,
+          f.shared_configs ? h("a", { href: "#/configs?shared=1" }, plural(f.shared_configs, "shares {n} YAML with you", "shares {n} YAMLs with you")) : null,
           f.games_together ? plural(f.games_together, "{n} game together", "{n} games together") : null),
         h("button", { class: "btn sm ghost", type: "button", onclick: action(async () => {
-          if (!(await confirmDialog(t("Configs you share with {name} by name are no longer shared with them, and theirs with you.", { name: f.username }),
+          if (!(await confirmDialog(t("YAMLs you share with {name} by name are no longer shared with them, and theirs with you.", { name: f.username }),
             { title: t("Remove {name} from your friends?", { name: f.username }), danger: true, confirmText: t("Remove") }))) return;
           await del(`/api/friends/${f.id}`);
           toast(t("{name} is no longer your friend", { name: f.username }), "success");
@@ -111,7 +111,7 @@ export default async function render({ root, cleanup, isCurrent }) {
   }
 
   root.append(
-    pageHeader(t("Friends"), t("The people you play with: share configs with them alone, and generate games with them in.")),
+    pageHeader(t("Friends"), t("The people you play with: share YAMLs with them alone, and generate games with them in.")),
     h("div", { class: "card stack" }, h("h2", {}, t("Add a friend")), form),
     requestsHost,
     h("div", { class: "section" }, friendsHost),

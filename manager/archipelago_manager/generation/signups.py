@@ -175,7 +175,7 @@ def refresh_entry(signup_id: int, entry: sqlite3.Row, *, by_admin: bool = False)
     """Replaces an entry with the current version of the library config it came from."""
     config = db.query_one("SELECT * FROM configs WHERE id = ?", (entry["config_id"],)) if entry["config_id"] else None
     if not config:
-        raise SignupError("The config this entry came from no longer exists. Withdraw it and enter another one.", 410)
+        raise SignupError("The YAML this entry came from no longer exists. Withdraw it and enter another one.", 410)
     data, info = _read_library_config(config)
     with db.connection() as conn:
         signup = conn.execute("SELECT * FROM signups WHERE id = ?", (signup_id,)).fetchone()

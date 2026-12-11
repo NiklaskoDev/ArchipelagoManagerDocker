@@ -16,7 +16,7 @@ export default async function render({ root, cleanup }) {
     allow_registration: checkbox(t("Anyone who can open this page may create an account"), settings.allow_registration,
       t("Off means only administrators can add users.")),
     users_can_start_rooms: checkbox(t("Players can start, stop and restart the games they are in"), settings.users_can_start_rooms),
-    users_can_generate: checkbox(t("Users can generate games from their own configs"), settings.users_can_generate),
+    users_can_generate: checkbox(t("Users can generate games from their own YAMLs"), settings.users_can_generate),
     users_can_upload_apworlds: checkbox(t("Users can submit custom AP Worlds (an administrator still has to approve them)"), settings.users_can_upload_apworlds),
     auto_restart_crashed: checkbox(t("Restart game servers that crash"), settings.auto_restart_crashed, t("Gives up after three crashes in ten minutes.")),
   };
@@ -324,7 +324,7 @@ function backupCard() {
     }
   });
   return h("div", { class: "card stack" }, h("h2", {}, t("Backup of everything")),
-    h("p", { class: "muted small" }, t("One zip of the whole data folder: users, configs, games and their saves, custom AP Worlds, sign-up rounds and the settings. It holds passwords (hashed) and the Discord secrets, so keep it safe. To restore it, stop the container, put the zip's contents into an empty data folder and start the container again.")),
+    h("p", { class: "muted small" }, t("One zip of the whole data folder: users, YAMLs, games and their saves, custom AP Worlds, sign-up rounds and the settings. It holds passwords (hashed) and the Discord secrets, so keep it safe. To restore it, stop the container, put the zip's contents into an empty data folder and start the container again.")),
     h("div", { class: "row" }, make, status));
 }
 

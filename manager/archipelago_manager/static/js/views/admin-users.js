@@ -20,7 +20,7 @@ export default async function render({ root, isCurrent }) {
     const users = await get("/api/users");
     if (!isCurrent()) return;
     clear(host).append(h("div", { class: "card flush table-wrap" }, h("table", { class: "table" },
-      h("thead", {}, h("tr", {}, [t("User"), t("Role"), t("Configs"), t("Slots"), t("Last sign-in"), ""].map((text) => h("th", {}, text)))),
+      h("thead", {}, h("tr", {}, [t("User"), t("Role"), t("YAMLs"), t("Slots"), t("Last sign-in"), ""].map((text) => h("th", {}, text)))),
       h("tbody", {}, users.map((u) => {
         const self = u.id === state.user.id;
         const role = select(ROLES(), u.role);
@@ -50,8 +50,8 @@ export default async function render({ root, isCurrent }) {
               await load();
             }) }, u.disabled ? t("Enable") : t("Disable")) : null,
             !self ? h("button", { class: "btn sm ghost icon-only", type: "button", title: t("Delete user"), "aria-label": t("Delete user"), onclick: action(async () => {
-              const text = plural(u.config_count, "Delete {user}? Their config is removed and their slots become unowned.",
-                "Delete {user}? Their {n} configs are removed and their slots become unowned.", { user: u.username });
+              const text = plural(u.config_count, "Delete {user}? Their YAML is removed and their slots become unowned.",
+                "Delete {user}? Their {n} YAMLs are removed and their slots become unowned.", { user: u.username });
               if (!(await confirmDialog(text, { danger: true, confirmText: t("Delete user") }))) return;
               await del(`/api/users/${u.id}`);
               toast(t("User deleted"), "success");

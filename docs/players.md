@@ -1,18 +1,18 @@
 # Playing
 
-What players do in the web UI: their configs, their games and slots, the tracker, the text client, and more.
+What players do in the web UI: their YAMLs, their games and slots, the tracker, the text client, and more.
 
-1. **My YAMLs** → upload your YAML, or *New config* and pick your game: its options open as a form (see
+1. **My YAMLs** → upload your YAML, or *New YAML* and pick your game: its options open as a form (see
    [The options form](#the-options-form)). The editor checks the file when you save and tells you what is wrong. The
-   player name is the slot name in the game. The search above the list finds a config by its file, player name or game.
-   - *Check* next to a config asks Archipelago whether the generator would take it, without generating anything, and
+   player name is the slot name in the game. The search above the list finds a YAML by its file, player name or game.
+   - *Check* next to a YAML asks Archipelago whether the generator would take it, without generating anything, and
      lists what it finds in Archipelago's own words: option values it does not take (with what it does), item and
      location names it does not know (with the name it guesses you meant), games that are not installed, and, as
      warnings, option names it would silently ignore, such as a typo. Unlike a generation, it does not stop at the
      first problem, and it tries every value and every game the file gives a weight to, not just one roll. In the
      editor, *Check* takes the file as it is there, saved or not. What only shows when a seed is made, such as items
      that cannot be placed with these options, is beyond it.
-2. When an admin generates a game with your config, or uploads a game with a slot of that name, it appears under
+2. When an admin generates a game with your YAML, or uploads a game with a slot of that name, it appears under
    **Games** with the server address, password, your slot name and your files. If the game allows it you can *claim*
    a slot yourself ("This is mine"). The search above the list finds a game by its name, its worlds or your slot name.
    A game with many worlds shows the first six there (one missing on this server first); *+N more* shows the rest.
@@ -91,7 +91,7 @@ What players do in the web UI: their configs, their games and slots, the tracker
 9. **Handing your slot over:** no time to finish? *Hand over* next to your slot under *Connect* offers your slot to
    a user you name, or to whoever takes it (everyone who can see the game: its players, or every user if the game is
    visible to all). Whoever *takes it over* becomes the slot's player with everything found so far: its files, its YAML
-   (copied into their configs) and its progress, and plays on with the same slot name. Until then the slot stays
+   (copied into their YAMLs) and its progress, and plays on with the same slot name. Until then the slot stays
    yours, and *Take back* ends the offer. A user it is offered to sees the game on their dashboard (*Slots looking for
    a player*) even if they are not in it yet, and can say *No, thanks*. With *only one slot each*, someone who already
    has a slot cannot take another one. The activity and the Discord channel hear about the offer and the takeover.
@@ -117,8 +117,8 @@ What players do in the web UI: their configs, their games and slots, the tracker
     and a link to the results. Filter by outcome or search by game, world or slot name.
 
 **Generating your own games** (when an admin lets players generate, *Admin → Settings*): *Generate* works as it does
-for admins, with your own configs and those your friends share with you (see *Friends* below). Picking a friend's
-config puts that friend in the game: their slot is theirs, and the game shows up under their games. So that one player
+for admins, with your own YAMLs and those your friends share with you (see *Friends* below). Picking a friend's
+YAML puts that friend in the game: their slot is theirs, and the game shows up under their games. So that one player
 cannot fill the server, a game you generate has at most 15 worlds, you can have 3 unfinished games of your own at a time (generations still under way
 count), and one of them running (a game asleep until its players come back counts as running). *Generate* shows how
 many you have left. When a game of yours will not be played to the end, *Move to the archive* on its page lists it as
@@ -131,30 +131,30 @@ administrators have none of these limits, and they can start a game of yours whi
 shows next to their slots), or *Add friend* next to their slot on a game's **Players** tab. They see your request on their dashboard and on their **Friends** page, and the user button
 counts the requests waiting for them; once they accept you are friends; asking someone who has
 asked you already accepts their request. *Take back* withdraws a request of yours, *Decline* turns one down, *Remove*
-ends a friendship. **People you played with** suggests those who had slots in your games. Friends can share configs
+ends a friendship. **People you played with** suggests those who had slots in your games. Friends can share YAMLs
 with each other alone, and generate games with each other in (see *Generating your own games* above).
 
-**Sharing configs:** *Share…* next to one of your configs offers it to **every player on this server**, to **all your
+**Sharing YAMLs:** *Share…* next to one of your YAMLs offers it to **every player on this server**, to **all your
 friends** (also those you add later), or to **only the friends you choose**; the same dialog changes that later or
-*Stop sharing*. The badge next to the config says who sees it. Ending a friendship stops sharing by name between the
-two of you; a config shared with that friend alone is then no longer shared at all. Configs others share with you are
-listed under **Shared by players** on **My YAMLs** (also reachable from *New config*), with your friends' marked
-*friend*: look at one, download it, or *Copy* it into your own configs. The copy asks for your player name and puts it into the
+*Stop sharing*. The badge next to the YAML says who sees it. Ending a friendship stops sharing by name between the
+two of you; a YAML shared with that friend alone is then no longer shared at all. YAMLs others share with you are
+listed under **Shared by players** on **My YAMLs** (also reachable from *New YAML*), with your friends' marked
+*friend*: look at one, download it, or *Copy* it into your own YAMLs. The copy asks for your player name and puts it into the
 file in place of the original one (everything else, comments included, stays as it is); a file with several players is
 copied as it is, so change the names in the editor. The copy is yours: neither the copy nor the original changes when
-the other does. Administrators can stop sharing any config.
+the other does. Administrators can stop sharing any YAML.
 
-**Rolling a config:** a config can leave things to chance: weights over several values (`full: 50, minimal: 50`),
-random ranges, triggers, even the game. *Roll* in the config editor rolls it once the way the generator does, with
+**Rolling a YAML:** a YAML can leave things to chance: weights over several values (`full: 50, minimal: 50`),
+random ranges, triggers, even the game. *Roll* in the YAML editor rolls it once the way the generator does, with
 Archipelago's own code, and shows the file that comes out: a game and one value per option. *Roll again* for another
 outcome, *Use it* to put that outcome into the editor, in place of the weights, without leaving the page; *Save* then
-keeps it, to play exactly that one. (Unsaved, the config keeps its weights: every generation rolls them anew.)
+keeps it, to play exactly that one. (Unsaved, the YAML keeps its weights: every generation rolls them anew.)
 
-**Sign-ups:** open rounds are on the dashboard and under **Sign-ups**. *Join* → pick one of your configs or upload a
+**Sign-ups:** open rounds are on the dashboard and under **Sign-ups**. *Join* → pick one of your YAMLs or upload a
 YAML. It is checked against the round's rules right away (allowed games, how many slots each player may enter). A
 player name someone else in the round has is fine: when the game is generated, the second one becomes *Name2*, the
 third *Name3*, and so on. A file with several players, its documents separated by `---`, takes a slot for each of them, so it
-cannot bring more games into a round of one per player. Your entry is a copy: if you edit the config afterwards, the
+cannot bring more games into a round of one per player. Your entry is a copy: if you edit the YAML afterwards, the
 round page offers to use the new version. You can withdraw until the round closes. A round you entered stays on your
 dashboard after it closes, and **Games** says that its game is coming (*being generated*, or *closed* while it waits
 for the organizer), until the game is there and takes its place. *Add to calendar* on a round with a deadline puts the
@@ -162,7 +162,7 @@ deadline into your calendar, with a reminder a day before (an hour, if it is clo
 
 ## The options form
 
-Every config opens in two tabs: **Options**, a form with one field per option of the game, and **YAML**, the file
+Every YAML opens in two tabs: **Options**, a form with one field per option of the game, and **YAML**, the file
 itself. Both edit the same file, so switch whenever you like.
 
 - The fields come from Archipelago: the same options, groups, descriptions, defaults and limits as the player options
@@ -176,7 +176,7 @@ itself. Both edit the same file, so switch whenever you like.
   ranges, plando, triggers and keys it does not know. The form says which. Only when you change something in the form
   is the file written anew, and then comments in it are not kept; edit in the YAML tab if they matter to you.
 - A file with several players, or one whose game is picked at random, opens as YAML only.
-- *Start from the documented template instead* (YAML tab of a new config) gives the template with every option
+- *Start from the documented template instead* (YAML tab of a new YAML) gives the template with every option
   explained in comments.
 
 ## Language

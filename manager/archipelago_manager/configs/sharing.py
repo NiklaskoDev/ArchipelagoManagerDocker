@@ -84,7 +84,7 @@ def set_sharing(config_id: int, owner_id: int, shared: bool, share_with: str = "
             raise ShareError("Choose at least one friend to share it with")
         strangers = set(chosen) - friends.friend_ids(owner_id)
         if strangers:
-            raise ShareError("You can share a config by name only with your friends")
+            raise ShareError("You can share a YAML by name only with your friends")
     with db.connection() as conn:
         conn.execute("UPDATE configs SET shared_at = COALESCE(shared_at, ?), share_with = ? WHERE id = ?",
                      (db.now(), share_with, config_id))

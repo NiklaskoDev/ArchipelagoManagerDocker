@@ -64,7 +64,7 @@ MAX_CONFIGS_PER_USER = 200
 def _store(user_id: int, name: str, data: bytes) -> sqlite3.Row:
     count = db.query_one("SELECT COUNT(*) AS n FROM configs WHERE user_id = ?", (user_id,))["n"]
     if count >= MAX_CONFIGS_PER_USER:
-        raise HTTPException(409, f"You already have {MAX_CONFIGS_PER_USER} configs, the most one person can keep. "
+        raise HTTPException(409, f"You already have {MAX_CONFIGS_PER_USER} YAMLs, the most one person can keep. "
                                  "Delete some first.")
     try:
         return configstore.store_config(user_id, name, data)
@@ -75,7 +75,7 @@ def _store(user_id: int, name: str, data: bytes) -> sqlite3.Row:
 def get_config(config_id: int, user: sqlite3.Row) -> sqlite3.Row:
     row = db.query_one("SELECT * FROM configs WHERE id = ?", (config_id,))
     if not row or (row["user_id"] != user["id"] and not is_admin(user)):
-        raise HTTPException(404, "No such config")
+        raise HTTPException(404, "No such YAML")
     return row
 
 
@@ -86,7 +86,7 @@ def readable_config(config_id: int, user: sqlite3.Row) -> sqlite3.Row:
                        "JOIN users u ON u.id = c.user_id WHERE c.id = ?", (config_id,))
     if not row or not (row["user_id"] == user["id"] or is_admin(user)
                        or sharing.shared_with(row, user["id"], owner_disabled=bool(row["owner_disabled"]))):
-        raise HTTPException(404, "No such config")
+        raise HTTPException(404, "No such YAML")
     return row
 
 
@@ -94,7 +94,7 @@ def read_config_bytes(row: sqlite3.Row) -> bytes:
     try:
         return config_path(row["user_id"], row["id"]).read_bytes()
     except FileNotFoundError:
-        raise HTTPException(410, "The file for this config is missing from disk") from None
+        raise HTTPException(410, "The file for this YAML is missing from disk") from None
 
 
 @router.get("/configs")
@@ -156,7 +156,7 @@ class ShareChange(BaseModel):
 def share_config(config_id: int, body: ShareChange, user: sqlite3.Row = Depends(current_user)) -> dict:
     row = get_config(config_id, user)
     if body.shared and row["user_id"] != user["id"]:
-        raise HTTPException(403, "Only its owner can share a config")  # an administrator can stop sharing it
+        raise HTTPException(403, "Only its owner can share a YAML")  # an administrator can stop sharing it
     try:
         sharing.set_sharing(config_id, row["user_id"], body.shared, body.share_with, body.friends)
     except sharing.ShareError as e:
@@ -253,7 +253,7 @@ def download_config(config_id: int, user: sqlite3.Row = Depends(current_user)) -
     row = readable_config(config_id, user)
     path = config_path(row["user_id"], config_id)
     if not path.is_file():
-        raise HTTPException(410, "The file for this config is missing from disk")
+        raise HTTPException(410, "The file for this YAML is missing from disk")
     return FileResponse(path, media_type="application/x-yaml", filename=row["name"])
 
 

@@ -279,7 +279,7 @@ export default async function render({ root, params, cleanup, isCurrent, setTitl
           onclick: action(() => run("POST", `/api/signups/${id}/generate`)) }, icon("zap", 14), t("Generate")));
       }
       actions.push(h("button", { class: "btn danger", type: "button", disabled: signup.status === "generating", onclick: action(async () => {
-        if (!(await confirmDialog(t("The entries are removed. Configs in the players' libraries and a generated game stay."),
+        if (!(await confirmDialog(t("The entries are removed. YAMLs in the players' libraries and a generated game stay."),
           { title: t("Delete this round?"), confirmText: t("Delete"), danger: true }))) return;
         await del(`/api/signups/${id}`);
         toast(t("Round deleted"), "success");
@@ -318,8 +318,8 @@ export default async function render({ root, params, cleanup, isCurrent, setTitl
         h("strong", {}, t("Sign-ups are open.")), " ",
         signup.mystery ? (signup.deadline ? t("Join with a player name {until}, until {date}.", { until: fmtUntil(signup.deadline), date: fmtDate(signup.deadline) })
           : t("Join with a player name until the organizer closes the round."))
-          : signup.deadline ? t("Enter your config {until}, until {date}.", { until: fmtUntil(signup.deadline), date: fmtDate(signup.deadline) })
-            : t("Enter your config until the organizer closes the round."),
+          : signup.deadline ? t("Enter your YAML {until}, until {date}.", { until: fmtUntil(signup.deadline), date: fmtDate(signup.deadline) })
+            : t("Enter your YAML until the organizer closes the round."),
         h("div", { class: "small muted" }, t("You can still change or withdraw your entry until then."))));
     }
     if (signup.status === "generating") {
@@ -368,7 +368,7 @@ export default async function render({ root, params, cleanup, isCurrent, setTitl
   }
 
   function generationError(e, cls = "") {
-    return e.generation_error ? h("div", { class: `form-error ${cls}` }, t("The generator could not use this config:"),
+    return e.generation_error ? h("div", { class: `form-error ${cls}` }, t("The generator could not use this YAML:"),
       h("pre", { class: "mono", style: { margin: "4px 0 0", whiteSpace: "pre-wrap" } }, e.generation_error)) : null;
   }
 
@@ -414,7 +414,7 @@ export default async function render({ root, params, cleanup, isCurrent, setTitl
         const uploaded = await api("POST", "/api/configs", form);
         configs = await get("/api/configs");
         await run("POST", `/api/signups/${id}/entries`, { config_id: uploaded.created[0].id });
-        toast(t("Uploaded to your configs and entered"), "success");
+        toast(t("Uploaded to your YAMLs and entered"), "success");
       } catch (err) { toast(err.message, "error"); draw(); }
     };
 
@@ -428,19 +428,19 @@ export default async function render({ root, params, cleanup, isCurrent, setTitl
           h("div", { class: "row" },
             h("a", { class: "btn sm", href: `/api/signups/${id}/entries/${e.id}/download` }, icon("download", 14), "YAML"),
             signup.open ? h("button", { class: "btn sm", type: "button", onclick: action(async () => {
-              if (await confirmDialog(t("Your config stays in your library."), { title: t("Withdraw this entry?"), confirmText: t("Withdraw") })) await run("DELETE", `/api/signups/${id}/entries/${e.id}`);
+              if (await confirmDialog(t("Your YAML stays in your library."), { title: t("Withdraw this entry?"), confirmText: t("Withdraw") })) await run("DELETE", `/api/signups/${id}/entries/${e.id}`);
             }) }, t("Withdraw")) : null)),
-        e.outdated && editable ? banner("info", icon("edit", 16), h("div", { class: "grow" }, t("You changed this config after entering it. The round still has the old version.")),
+        e.outdated && editable ? banner("info", icon("edit", 16), h("div", { class: "grow" }, t("You changed this YAML after entering it. The round still has the old version.")),
           h("button", { class: "btn sm primary", type: "button", onclick: action(() => run("POST", `/api/signups/${id}/entries/${e.id}/refresh`)) }, t("Use the new version"))) : null,
         e.issues.map((issue) => h("div", { class: "form-error" }, tServer(issue))), generationError(e)))) : h("p", { class: "muted" }, t("You have not entered yet.")),
       // the round's organizer sees these for every entry at the top of the page
       !manager && missing.length ? missingGamesPanel(missing.map((game) => ({ game, configs: [], games: [], pending: [] })), reloadConfigs) : null,
       manager ? null : missingRomsPanel(mine.map((e) => e.missing_roms)),
       canEnter ? h("div", { class: "stack tight" },
-        h("span", { class: "field-label" }, mine.length ? t("Enter another config") : t("Enter with one of your configs")),
-        h("div", { class: "row" }, picker ? h("div", { class: "grow" }, picker) : h("span", { class: "muted" }, configs.length ? t("You have no other configs.") : t("You have no configs yet.")), enter,
+        h("span", { class: "field-label" }, mine.length ? t("Enter another YAML") : t("Enter with one of your YAMLs")),
+        h("div", { class: "row" }, picker ? h("div", { class: "grow" }, picker) : h("span", { class: "muted" }, configs.length ? t("You have no other YAMLs.") : t("You have no YAMLs yet.")), enter,
           h("button", { class: "btn", type: "button", onclick: () => file.click() }, icon("upload", 14), t("Upload a YAML")),
-          h("a", { class: "btn ghost", href: "#/configs/new" }, t("Create a config"))), file) : null);
+          h("a", { class: "btn ghost", href: "#/configs/new" }, t("Create a YAML"))), file) : null);
   }
 
   // A mystery round takes a player name, nothing more: the entry is the round's weights with that name
@@ -484,7 +484,7 @@ export default async function render({ root, params, cleanup, isCurrent, setTitl
         h("td", { class: "actions" }, h("div", { class: "row", style: { justifyContent: "flex-end" } },
           manager ? h("a", { class: "btn sm", href: `/api/signups/${id}/entries/${e.id}/download` }, icon("download", 14)) : null,
           removable ? h("button", { class: "btn sm", type: "button", title: t("Remove entry"), "aria-label": t("Remove the entry of {user}", { user: e.username }), onclick: action(async () => {
-            if (await confirmDialog(t("Remove the entry of {user}? Their config stays in their library.", { user: e.username }),
+            if (await confirmDialog(t("Remove the entry of {user}? Their YAML stays in their library.", { user: e.username }),
               { title: t("Remove entry?"), confirmText: t("Remove"), danger: true })) {
               await run("DELETE", `/api/signups/${id}/entries/${e.id}`);
             }

@@ -30,7 +30,7 @@ export default async function render({ root, cleanup, isCurrent, query }) {
 
   const missingHost = h("div");
   const countLabel = h("span", { class: "muted" });
-  const filter = h("input", { class: "input", type: "search", placeholder: t("Filter configs…"), "aria-label": t("Filter configs") });
+  const filter = h("input", { class: "input", type: "search", placeholder: t("Filter YAMLs…"), "aria-label": t("Filter YAMLs") });
   const groupsHost = h("div");
   const boxes = new Map();
   const groupSyncs = [];
@@ -64,7 +64,7 @@ export default async function render({ root, cleanup, isCurrent, query }) {
   const EVERYONE_KEY = "apm-generate-everyone";
   let everyone = true;
   try { everyone = localStorage.getItem(EVERYONE_KEY) !== "no"; } catch { /* private mode: everyone's, as by default */ }
-  const everyoneToggle = admin ? checkbox(t("Show everyone's configs"), everyone) : null;
+  const everyoneToggle = admin ? checkbox(t("Show everyone's YAMLs"), everyone) : null;
   if (everyoneToggle) {
     everyoneToggle.input.onchange = () => {
       everyone = everyoneToggle.input.checked;
@@ -90,19 +90,19 @@ export default async function render({ root, cleanup, isCurrent, query }) {
     const games = [...groups.keys()].sort((a, b) => (a === SEVERAL) - (b === SEVERAL) || a.localeCompare(b));
     clear(groupsHost).append(games.length ? games.map((game) => configGroup(game, groups.get(game), !!q))
       : h("p", { class: "muted list-none" }, !q && !configs.some(listed)
-        ? t("You have no configs of your own. Tick “Show everyone's configs” to choose from the others'.") : t("Nothing matches.")));
+        ? t("You have no YAMLs of your own. Tick “Show everyone's YAMLs” to choose from the others'.") : t("Nothing matches.")));
   }
 
   function configGroup(game, list, filtering) {
     const picked = () => list.filter((c) => selected.has(c.id)).length;
-    const all = h("input", { type: "checkbox", "aria-label": game === SEVERAL ? t("Choose all configs of several games")
-      : t("Choose all {game} configs", { game }) });
+    const all = h("input", { type: "checkbox", "aria-label": game === SEVERAL ? t("Choose all YAMLs of several games")
+      : t("Choose all {game} YAMLs", { game }) });
     const count = h("span", { class: "muted small" });
     const sync = () => {
       const n = picked();
       all.checked = n === list.length;
       all.indeterminate = n > 0 && n < list.length;
-      setText(count, n ? t("{n} of {total} chosen", { n, total: list.length }) : plural(list.length, "{n} config", "{n} configs"));
+      setText(count, n ? t("{n} of {total} chosen", { n, total: list.length }) : plural(list.length, "{n} YAML", "{n} YAMLs"));
     };
     all.onchange = () => {
       for (const c of list) {
@@ -128,7 +128,7 @@ export default async function render({ root, cleanup, isCurrent, query }) {
       h("summary", {}, all, game === SEVERAL ? h("span", { class: "grow" }, t("Several games")) : h("span", { class: "grow" }, chips([game], missing ? [game] : [])),
         count),
       h("div", { class: "table-wrap" }, h("table", { class: "table" },
-        h("thead", {}, h("tr", {}, h("th", { class: "select-col" }), withOwners() ? h("th", {}, t("Owner")) : null, h("th", {}, t("Config")), h("th", {}, t("Player")),
+        h("thead", {}, h("tr", {}, h("th", { class: "select-col" }), withOwners() ? h("th", {}, t("Owner")) : null, h("th", {}, t("YAML")), h("th", {}, t("Player")),
           game === SEVERAL ? h("th", {}, t("Games")) : null)),
         h("tbody", {}, rows))));
     group.addEventListener("toggle", () => { if (group.open) openGroups.add(game); else openGroups.delete(game); });
@@ -187,7 +187,7 @@ export default async function render({ root, cleanup, isCurrent, query }) {
   const submit = h("button", { class: "btn primary", type: "button" }, icon("zap", 14), t("Generate"));
   submit.onclick = action(async () => {
     clear(errorHost);
-    if (!selected.size) throw new Error(t("Select at least one config"));
+    if (!selected.size) throw new Error(t("Select at least one YAML"));
     if (seed.value && !/^\d+$/.test(seed.value.trim())) throw new Error(t("The seed must be a number"));
     try {
       const job = await api("POST", "/api/jobs", {
@@ -234,18 +234,18 @@ export default async function render({ root, cleanup, isCurrent, query }) {
   }
 
   if (!configs.length) {
-    root.append(pageHeader(t("Generate"), t("Create a new multiworld from player configs.")),
-      empty(t("No configs to generate from"), admin ? t("Players can upload their YAML files under “My YAMLs”.") : t("Upload a config first."),
-        h("a", { class: "btn primary", href: "#/configs" }, t("Go to configs"))));
+    root.append(pageHeader(t("Generate"), t("Create a new multiworld from player YAMLs.")),
+      empty(t("No YAMLs to generate from"), admin ? t("Players can upload their YAML files under “My YAMLs”.") : t("Upload a YAML first."),
+        h("a", { class: "btn primary", href: "#/configs" }, t("Go to My YAMLs"))));
     root.append(h("div", { class: "section" }, h("h2", {}, t("Recent jobs")), jobsHost));
     drawJobs(jobs);
   } else {
     root.append(
       pageHeader(t("Generate"), admin ? t("Pick the players for a new multiworld, then generate it.")
-        : t("Generate a multiworld from your configs and those your friends share with you.")),
+        : t("Generate a multiworld from your YAMLs and those your friends share with you.")),
       source ? banner("info", icon("restart", 18), h("div", { class: "grow" },
         h("strong", {}, t("Generating again:")), " ", h("a", { href: `#/jobs/${source.id}` }, source.name || t("Job #{id}", { id: source.id })), ". ",
-        t("Its configs and options are filled in. The configs are used as they are now, with a new seed."),
+        t("Its YAMLs and options are filled in. The YAMLs are used as they are now, with a new seed."),
         unavailable.length ? h("div", { class: "small" }, t("No longer available, so not selected: {players}",
           { players: unavailable.map((p) => (p.names.join(", ") || p.filename) + (p.owner && p.user_id !== me ? ` (${p.owner})` : "")).join(", ") })) : null)) : null,
       limitsNote,
@@ -255,8 +255,8 @@ export default async function render({ root, cleanup, isCurrent, query }) {
           h("div", { class: "grow", style: { minWidth: "200px" } }, filter), everyoneToggle, countLabel),
         groupsHost,
         admin ? null : h("p", { class: "muted small list-none" }, configs.some((c) => c.user_id !== me)
-          ? t("Picking a friend's config puts them in the game: it shows up under their games.")
-          : [t("Want to play with friends? Once they share a config with you, it is listed here, and picking it puts them in the game."), " ",
+          ? t("Picking a friend's YAML puts them in the game: it shows up under their games.")
+          : [t("Want to play with friends? Once they share a YAML with you, it is listed here, and picking it puts them in the game."), " ",
             h("a", { href: "#/friends" }, t("Friends"))])),
       h("div", { class: "card stack section" },
         h("h2", {}, t("Options")),

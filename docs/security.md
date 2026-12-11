@@ -38,9 +38,9 @@
   account ID (`@everyone`, roles, and mentions in a player name stay plain text).
   Treat the webhook address like a password: anyone who has it can post to the channel. Only admins see and set the
   webhooks, the games' own included; an organizer can give their own games a Discord webhook, and nothing but one.
-- Configs are private to their owner (and admins) until the owner shares one, with everyone, with their friends or
-  with the friends they choose. Those can then read and copy it, never change or delete it; a disabled user's configs
-  are no longer offered. Only friends can put a player in a game they generate, and only with a config that player
+- YAMLs are private to their owner (and admins) until the owner shares one, with everyone, with their friends or
+  with the friends they choose. Those can then read and copy it, never change or delete it; a disabled user's YAMLs
+  are no longer offered. Only friends can put a player in a game they generate, and only with a YAML that player
   shares with them; ending the friendship ends both.
 - Friends: a request names its receiver by user name, and nothing changes until they accept. A player has at most 200
   friends and requests, and at most 30 requests waiting for an answer.
@@ -51,7 +51,7 @@
   game server's command line, which every process on the machine can read: the passwords reach the server through its
   console.
 - Without a session, requests may be only a few kilobytes; only admins and organizers (and, for custom games, players
-  allowed to submit them, up to 100 MB) can upload large files. Players can keep at most 200 configs and have at most 5 custom
+  allowed to submit them, up to 100 MB) can upload large files. Players can keep at most 200 YAMLs and have at most 5 custom
   games and 5 GitHub repositories waiting for approval. Each player rolls one file at a time, and rolls never take more
   than half of the places for Archipelago's helper processes, so rolling in a loop holds up nothing else.
 - An approved GitHub repository installs exactly the release file the admin was shown; if the repository changed it in
