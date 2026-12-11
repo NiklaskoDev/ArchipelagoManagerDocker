@@ -103,9 +103,10 @@ What players do in the web UI: their configs, their games and slots, the tracker
     status or taking over the slot counts as playing; on *a break* you are not reminded, nor once you reached your
     goal or offer your slot.
 11. **Progress over time** (the game page's *Players* tab) charts every player's share of their locations checked, from
-    the first
-    check on, with a dot where someone reached their goal. Point at the chart (or focus it and use the arrow keys) for
-    everyone's numbers at that moment; pressing a name in the legend brings that player to the front. There are eight
+    the first check on, with a dot where someone reached their goal. The thicker *Total* line is the whole game: all
+    locations checked out of all of them, as the game's progress bar counts them, so a bigger world weighs more. Point
+    at the chart (or focus it and use the arrow keys) for everyone's numbers at that moment; pressing a name in the
+    legend brings that line to the front. There are eight
     colors: the ninth to sixteenth player get them again with a dashed line, the seventeenth to twenty-fourth with a
     dotted one. With more than 24 players, your own slots are in color and the others gray. While the game runs, the
     slots below it show each

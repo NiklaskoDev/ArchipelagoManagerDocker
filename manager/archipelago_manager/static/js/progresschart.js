@@ -1,5 +1,5 @@
-// Progress over time: each player's share of their locations checked, from the history the manager records
-// (history.py), with the standings below it. The table is also the chart's text alternative.
+// Progress over time: each player's share of their locations checked, and the whole game's, from the history the
+// manager records (history.py), with the standings below it. The table is also the chart's text alternative.
 import { h, clear, fmtDate, fmtSpan } from "./util.js";
 import { t, locale, live } from "./i18n.js";
 
@@ -47,8 +47,23 @@ function valueAt(points, at) {
 const KEY_DASHES = [null, "4 4", "0.5 4"];  // DASHES, shortened to fit the key
 function lineKey(p) {
   return svg("svg", { class: "line-key", width: 18, height: 6, viewBox: "0 0 18 6", "aria-hidden": "true" },
-    svg("line", { x1: 2, x2: 16, y1: 3, y2: 3, stroke: p.color, "stroke-width": 2, "stroke-linecap": "round",
+    svg("line", { x1: 2, x2: 16, y1: 3, y2: 3, stroke: p.color, "stroke-width": p.width ?? 2, "stroke-linecap": "round",
       "stroke-dasharray": KEY_DASHES[DASHES.indexOf(p.dash)] }));
+}
+
+// The locations checked in the whole game over time, from every player's step series: a point wherever one of them changed
+function summed(players) {
+  const changes = players.flatMap((p, i) => p.points.map(([time, checked]) => [time, i, checked])).sort((a, b) => a[0] - b[0]);
+  const current = players.map(() => 0);
+  const points = [];
+  let sum = 0;
+  for (const [time, i, checked] of changes) {
+    sum += checked - current[i];
+    current[i] = checked;
+    if (points.at(-1)?.[0] === time) points.at(-1)[1] = sum;
+    else points.push([time, sum]);
+  }
+  return points;
 }
 
 // A race time to the second: "1:23:45", or "23:45" under an hour
@@ -73,6 +88,15 @@ export function progressSection(data, { mine = new Set(), cleanup, table = true 
     const dash = many ? null : DASHES[Math.floor(i / COLORS)];
     return { ...s, pct, color, dash, checked: s.points.at(-1)[1] };
   });
+  // The whole game, as its progress bar counts it: every location the same, so a big world weighs more. With one player
+  // it would be that player's line again.
+  const locations = data.slots.reduce((sum, s) => sum + s.total, 0);
+  const overall = players.length > 1 && locations ? (() => {
+    const points = summed(players);
+    return { slot: "total", name: t("Total"), total: locations, points, pct: points.map(([time, checked]) => [time, (100 * checked) / locations]),
+      color: "var(--text)", width: 3, dash: null };
+  })() : null;
+  const lines = overall ? [overall, ...players] : players;
   const times = [...new Set([start, end, ...players.flatMap((p) => p.points.map(([time]) => time))])]
     .filter((time) => time >= start && time <= end).sort((a, b) => a - b);
   let focused = null, cursor = null, width = 0;
@@ -107,12 +131,14 @@ export function progressSection(data, { mine = new Set(), cleanup, table = true 
     for (const [tick, label] of timeTicks(start, end, width - MARGIN.left - MARGIN.right)) {
       children.push(svg("text", { class: "axis-label", x: x(tick), y: HEIGHT - 6, "text-anchor": "middle" }, label));
     }
-    // the focused player on top, and the viewer's own above the rest
-    const order = [...players].sort((a, b) => (a.slot === focused) - (b.slot === focused) || mine.has(a.slot) - mine.has(b.slot));
+    // the focused line on top, then the total, and the viewer's own above the rest
+    const rank = (p) => (p.slot === focused ? 3 : p === overall ? 2 : mine.has(p.slot) ? 1 : 0);
+    const order = [...lines].sort((a, b) => rank(a) - rank(b));
     for (const p of order) {
       const dim = focused != null && p.slot !== focused;
       const color = p.slot === focused && p.color === "var(--series-rest)" ? "var(--series-2)" : p.color;
-      children.push(svg("path", { class: `series${dim ? " dim" : ""}`, d: path(p), stroke: color, "stroke-dasharray": p.dash }));
+      children.push(svg("path", { class: `series${p === overall ? " total" : ""}${dim ? " dim" : ""}`, d: path(p), stroke: color,
+        "stroke-dasharray": p.dash }));
       if (known(p.goal_at) && p.goal_at <= end) {
         children.push(svg("circle", { class: `marker${dim ? " dim" : ""}`, cx: x(p.goal_at), cy: y(valueAt(p.pct, p.goal_at) ?? 0), r: 5, fill: color },
           svg("title", {}, t("{player} reached their goal", { player: p.name }))));
@@ -129,7 +155,12 @@ export function progressSection(data, { mine = new Set(), cleanup, table = true 
     const rows = players.map((p) => ({ p, pct: valueAt(p.pct, at), checked: valueAt(p.points, at) }))
       .filter((r) => r.pct != null).sort((a, b) => b.pct - a.pct);
     const shown = rows.slice(0, 12);
+    const total = overall ? valueAt(overall.pct, at) : null;
     clear(tip).append(h("div", { class: "when" }, fmtDate(at)),
+      total != null ? h("div", { class: "row-line total" },
+        lineKey(overall),
+        h("span", { class: "value" }, `${Math.round(total)}%`),
+        h("span", { class: "name" }, overall.name, ` · ${valueAt(overall.points, at)}/${overall.total}`)) : null,
       shown.map(({ p, pct, checked }) => h("div", { class: "row-line" },
         lineKey(p),
         h("span", { class: "value" }, `${Math.round(pct)}%`),
@@ -161,8 +192,8 @@ export function progressSection(data, { mine = new Set(), cleanup, table = true 
     draw();
   });
 
-  // The legend names every line; pressing a name brings that player to the front
-  const buttons = players.map((p) => {
+  // The legend names every line; pressing a name brings that line to the front
+  const buttons = lines.map((p) => {
     const button = h("button", { type: "button", "aria-pressed": "false" }, lineKey(p), p.name);
     button.onclick = () => {
       focused = focused === p.slot ? null : p.slot;
