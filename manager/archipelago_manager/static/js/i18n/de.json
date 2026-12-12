@@ -745,6 +745,8 @@
   "Set it here": "Hier festlegen",
   "Set password": "Passwort setzen",
   "Set status": "Status setzen",
+  "Set your status": "Deinen Status setzen",
+  "Set the status of {slot}": "Status von {slot} setzen",
   "Set the options in the form or edit the YAML directly. Everything is checked when you save.": "Stell die Optionen im Formular ein oder bearbeite die YAML direkt. Beim Speichern wird alles geprüft.",
   "Settings": "Einstellungen",
   "Settings saved": "Einstellungen gespeichert",

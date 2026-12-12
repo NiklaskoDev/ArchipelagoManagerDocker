@@ -593,6 +593,13 @@ input.switch:disabled { opacity: .5; cursor: not-allowed; }
 .away-list { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 6px; }
 .away-items { margin: 4px 0 0; padding-left: 1.2em; }
 .slot-said { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; max-width: 260px; }
+/* the status column of the slots table, where players set their own status (statusCell) */
+.status-edit { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; width: calc(100% + 16px); margin: -5px -8px;
+  padding: 4px 7px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.status-edit:hover { background: var(--surface); border-color: var(--border); }
+.status-edit > svg { flex: none; margin-top: 3px; color: var(--muted); opacity: .6; }
+.status-edit:hover > svg, .status-edit:focus-visible > svg { opacity: 1; color: var(--accent); }
+.status-prompt { color: var(--accent); }
 
 /* the spectator page and its overlay for streams (watch.js) */
 .watch-page .page-head { align-items: flex-start; }

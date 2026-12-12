@@ -82,12 +82,12 @@ What players do in the web UI: their YAMLs, their games and slots, the tracker, 
    (your items in their worlds, their items waiting in yours), who got stuck, who reached their goal or released their
    items, and how many chat messages came in. It stays, also after a reload, until you press *Got it*. The page counts
    as visited while it is open and in view; a tab in the background counts as away.
-8. **Your status:** *Set status* next to your slot under *Connect* tells the others how you are doing: *Playing*,
-   *Stuck* (waiting for items, "BK"), or *On a break*, with a short note such as "need the Hookshot". Everyone in the
-   game sees it next to the slot (also under *Players*) and in the activity, and the Discord channel hears when someone
-   is stuck, with where
-   the items hinted for them are, so whoever holds one knows (one message per player in ten minutes). Once you reach
-   your goal it is no longer shown; giving up the slot clears it.
+8. **Your status:** *Set status* next to your slot under *Connect*, or a click on your slot's status under
+   *Players*, tells the others how you are doing: *Playing*, *Stuck* (waiting for items, "BK"), or *On a break*, with a
+   short note such as "need the Hookshot". Everyone in the game sees it next to the slot (also under *Players*) and in
+   the activity, and the Discord channel hears when someone is stuck, with where the items hinted for them are, so
+   whoever holds one knows (one message per player in ten minutes). Whoever runs the game can set any player's status
+   the same way. Once you reach your goal it is no longer shown; giving up the slot clears it.
 9. **Handing your slot over:** no time to finish? *Hand over* next to your slot under *Connect* offers your slot to
    a user you name, or to whoever takes it (everyone who can see the game: its players, or every user if the game is
    visible to all). Whoever *takes it over* becomes the slot's player with everything found so far: its files, its YAML
