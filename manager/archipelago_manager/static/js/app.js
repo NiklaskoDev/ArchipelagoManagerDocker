@@ -3,6 +3,7 @@ import { api, state, refreshStatus, setUnauthorizedHandler, isAdmin, canGenerate
 import { banner, loading, field, checkbox } from "./components.js";
 import { t, plural, lang, locale, LANGUAGES, setLanguage, live } from "./i18n.js";
 import { liveControl } from "./live.js";
+import { notificationsDialog, forgetThisBrowser, registerServiceWorker } from "./notifications.js";
 
 // path, page, section of the nav, and the title of the browser tab (a page with a name of its own sets it: setTitle)
 const ROUTES = [
@@ -272,6 +273,7 @@ function drawUserMenu(menu) {
       : state.status.discord_login ? item("link", t("Link Discord"), linkDiscord) : null,
     (user.discord_name || state.status.discord_login) && state.status.ping_kinds.length
       ? item("bell", t("Discord mentions…"), pingsDialog) : null,
+    item("bell", t("Browser notifications…"), () => notificationsDialog().catch((err) => toast(err.message, "error"))),
     item("key", t("API tokens"), () => { location.hash = "#/tokens"; }),
     h("button", { class: "menu-item", type: "button", role: "menuitem", "aria-haspopup": "menu",
       onclick: (e) => { e.stopPropagation(); drawLanguageMenu(menu); } },
@@ -497,6 +499,7 @@ function pingsDialog() {
 }
 
 async function logout() {
+  await forgetThisBrowser();  // its notifications are the user's, not whoever signs in next
   await api("POST", "/api/auth/logout", {}).catch(() => {});
   state.user = null;
   await boot();
@@ -758,4 +761,5 @@ export async function boot() {
 
 setUnauthorizedHandler(() => { state.user = null; boot(); });
 window.addEventListener("hashchange", route);
+registerServiceWorker();
 boot();

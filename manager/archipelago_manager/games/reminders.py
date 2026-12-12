@@ -20,6 +20,7 @@ import time
 from ..archipelago import apbridge
 from ..core import db, settings as app_settings
 from .. import notify
+from ..notify import push
 from ..core.config import CONFIG
 from .rooms import ROOMS
 
@@ -88,6 +89,17 @@ async def _remind(game: sqlite3.Row, slot: sqlite3.Row, since: float, now: float
     notify.emit("player_inactive", notify.tr("Reminder for {player}", player=slot["name"]), text,
                 url=notify.link(f"/games/{game['id']}"), fields=fields, color="warning",
                 ping="player_inactive", ping_users={slot["user_id"]}, game_id=game["id"])
+    held = sum(waiting.values())
+    push.send("player_inactive", {slot["user_id"]},
+              lambda language: notify.tr("Reminder for {player}", language=language, player=slot["name"]),
+              lambda language: " ".join(filter(None, (
+                  notify.tr("You have not played {player} in {game} for {time}, and the others play on.",
+                            language=language, player=slot["name"], game=game["name"],
+                            time=notify.duration(now - since, language)),
+                  notify.tr("Others wait for {n} hinted items in your world." if held != 1
+                            else "Others wait for a hinted item in your world.", language=language, n=held)
+                  if held else None))),
+              path=f"/games/{game['id']}", tag=f"inactive-{game['id']}-{slot['slot']}")
 
 
 async def check(now: float | None = None) -> None:

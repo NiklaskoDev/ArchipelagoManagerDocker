@@ -17,6 +17,7 @@ import time
 
 from ..core import db
 from .. import notify
+from ..notify import push
 from .rooms import ROOMS, RoomError, player_list, slot_owners
 
 log = logging.getLogger(__name__)
@@ -77,3 +78,8 @@ def announce(game_id: int) -> None:
                 if game["start_open_minutes"] else "",
                 url=notify.link(f"/games/{game_id}"), fields=fields, color="info",
                 ping="game_online", ping_users=slot_owners(game_id), game_id=game_id)
+    push.send("game_online", slot_owners(game_id),
+              lambda language: notify.tr("Planned start: {game}", language=language, game=game["name"]),
+              lambda language: notify.tr("It starts in {time}.", language=language,
+                                         time=notify.duration(start - time.time(), language)),
+              path=f"/games/{game_id}", tag=f"start-{game_id}")

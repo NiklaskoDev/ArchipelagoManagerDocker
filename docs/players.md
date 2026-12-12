@@ -99,7 +99,8 @@ What players do in the web UI: their YAMLs, their games and slots, the tracker, 
 10. **Reminders:** a game can remind its players when they have not played for a few days (three by default, set by
     the admin and per game) while the others play on. A card on the dashboard (*Games waiting for you*) and on the game
     page says so, with *Set status* and *Hand over*, and the Discord channel posts a reminder, which mentions you if you
-    ticked *You have not played a game for a while* under *Discord mentions…*; it says how many hinted items of the
+    ticked *You have not played a game for a while* under *Discord mentions…* (and comes as a
+    [browser notification](#browser-notifications) if you turned those on); it says how many hinted items of the
     others are waiting in your world. It comes again after as many days, three times at most. Playing on, setting a
     status or taking over the slot counts as playing; on *a break* you are not reminded, nor once you reached your
     goal or offer your slot.
@@ -187,6 +188,40 @@ itself. Both edit the same file, so switch whenever you like.
 - A file with several players, or one whose game is picked at random, opens as YAML only.
 - *Start from the documented template instead* (YAML tab of a new YAML) gives the template with every option
   explained in comments.
+
+## Browser notifications
+
+*Browser notifications…* in the user menu brings news about your games to that device, also while no page of the
+manager is open: a browser on your computer, or your phone. *Turn on in this browser*, allow notifications when the
+browser asks, and *Send a test*. Under *Tell me when*, untick what you do not want to hear about (it holds for all your
+browsers):
+
+- **Someone found an item for you while you were not playing:** one notification for the items others sent to your slot
+  while no client of yours was connected to play (the text client and trackers do not count), a minute after the first
+  one, with the latest items and who found them. More items replace it instead of piling up, at most every ten
+  minutes. Connecting to play clears what has gathered.
+- **Someone found an item that was hinted for you:** which item, who found it and where (several found at once come
+  together). Read from the server's save, so it comes up to a minute later.
+- **Someone in a game you play in is stuck:** if their hints say they wait for items in your world, you are told
+  which ones and where; when nobody's world is known, everyone else in the game hears that they are stuck.
+- **You have not played a game for a while and the others play on:** the reminder (*Reminders* above), with how many
+  hinted items others wait for in your world.
+- **A slot is offered to you, or looks for a new player**, **a new game you play in is ready**, **a game you play in is
+  online** (or has a planned start), **sign-ups open**, and **sign-ups close soon and you have not entered yet**.
+
+A click on a notification opens the page it is about. Notifications come in the language the web UI had in that
+browser (changing it there changes them too), and do not need the admin to have set up Discord. *Also on* lists your
+other browsers, each with *Remove*; signing out turns them off in that browser. At most 20 browsers per account.
+
+- Browsers allow notifications only on secure pages: the web UI behind HTTPS (see
+  [Reaching your games](configuration.md#reaching-your-games)), or opened as `http://localhost`. On a plain `http://`
+  address in the local network, the dialog says so.
+- **Install as an app:** the web UI can be installed like an app (Chrome or Edge: the install button in the address
+  bar; Android: *Add to Home screen*). On an **iPhone or iPad** (iOS 16.4 or later) notifications only work that
+  way: *Share* → *Add to Home Screen*, open the manager from there, and turn them on in it.
+- The messages go through the browser maker's push service (Google's for Chrome, Edge and Android, Mozilla's for
+  Firefox, Apple's for Safari). They are encrypted for your browser alone: the push service sees when a message
+  comes and how big it is, not what it says. Notifications have no passwords in them.
 
 ## Language
 

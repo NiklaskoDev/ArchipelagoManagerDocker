@@ -38,6 +38,13 @@
   account ID (`@everyone`, roles, and mentions in a player name stay plain text).
   Treat the webhook address like a password: anyone who has it can post to the channel. Only admins see and set the
   webhooks, the games' own included; an organizer can give their own games a Discord webhook, and nothing but one.
+- Browser notifications are encrypted for the receiving browser (RFC 8291) and signed with the manager's own key
+  (VAPID, RFC 8292), so a push service can neither read nor forge them. The manager sends only to the push services in
+  `PUSH_SERVICES` (the big browsers' by default), over HTTPS and without following redirects, so a browser cannot
+  name an address in your network to make the server send requests to it. A browser's subscription belongs to whoever
+  turned it on last; signing out ends it, a push service that says it is gone removes it, and API tokens can neither
+  read nor change them. At most 20 browsers per account. Notifications have no passwords in them; the address of a
+  game that is online is in them, as in the Discord messages.
 - YAMLs are private to their owner (and admins) until the owner shares one, with everyone, with their friends or
   with the friends they choose. Those can then read and copy it, never change or delete it; a disabled user's YAMLs
   are no longer offered. Only friends can put a player in a game they generate, and only with a YAML that player

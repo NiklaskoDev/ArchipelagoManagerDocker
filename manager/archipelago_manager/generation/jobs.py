@@ -24,6 +24,7 @@ from ..core import db
 from ..games import gamestore
 from . import limits
 from .. import notify
+from ..notify import push
 from ..core.config import CONFIG
 from ..games.rooms import ROOMS, RoomError, player_list, slot_owners
 
@@ -554,6 +555,13 @@ class GenerationManager:
                     url=notify.link(f"/games/{game_id}"), fields=fields, color="success",
                     ping=("game_ready", "game_online") if started else "game_ready", ping_users=slot_owners(game_id),
                     game_id=game_id)
+        address = notify.game_address(game["port"]) if started else None
+        push.send("game_ready", slot_owners(game_id),
+                  lambda language: notify.tr("New game ready: {name}", language=language, name=game["name"] or name),
+                  lambda language: notify.tr("The server is open: connect to {address}.", language=language,
+                                             address=address) if address
+                  else notify.tr("Your files and how to connect are on its page.", language=language),
+                  path=f"/games/{game_id}")
 
     async def cancel(self, job_id: int) -> bool:
         row = db.query_one("SELECT status FROM jobs WHERE id = ?", (job_id,))

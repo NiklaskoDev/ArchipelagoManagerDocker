@@ -176,6 +176,8 @@ def test_configs_shared_before_friends_stay_shared_with_everyone(tmp_path):
     conn.execute("DROP TABLE config_shares")  # what a v22 database looks like
     conn.execute("DROP TABLE friends")
     conn.execute("ALTER TABLE configs DROP COLUMN share_with")
+    conn.execute("DROP TABLE push_subscriptions")  # and these came in v24
+    conn.execute("ALTER TABLE users DROP COLUMN push_off")
     conn.execute("PRAGMA user_version = 22")
     conn.commit()
     conn.close()

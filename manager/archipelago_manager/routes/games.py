@@ -19,6 +19,7 @@ from ..archipelago import apbridge, versions
 from ..core import audit, db, ics, settings as app_settings
 from ..generation import limits
 from .. import notify
+from ..notify import push
 from ..core.config import CONFIG
 from ..games.rooms import ROOMS, STATUS_GOAL, RoomError, mask_secrets, sleep_minutes, slot_rules, valid_password
 from ..core.security import current_user, is_admin, manages, normal_username, organizer_user
@@ -826,9 +827,11 @@ async def set_slot_status(game_id: int, slot: int, body: SlotStatus, request: Re
 
 
 async def _announce_stuck(game: sqlite3.Row, slot: sqlite3.Row, note: str) -> None:
-    """Tells Discord that a player is stuck, with where the items hinted for them are, so whoever has one knows."""
+    """Tells Discord that a player is stuck, with where the items hinted for them are, so whoever has one knows; and
+    those players in their browser."""
     key = (game["id"], slot["slot"])
-    if not notify.wanted("player_stuck", game["id"]) or time.time() - _stuck_announced.get(key, 0) < STUCK_ANNOUNCE_PAUSE:
+    if not (notify.wanted("player_stuck", game["id"]) or push.anyone()) \
+            or time.time() - _stuck_announced.get(key, 0) < STUCK_ANNOUNCE_PAUSE:
         return
     _stuck_announced[key] = time.time()
     fields = []
@@ -849,6 +852,38 @@ async def _announce_stuck(game: sqlite3.Row, slot: sqlite3.Row, note: str) -> No
                 else notify.tr("In {game}, waiting for items.", game=notify.md(game["name"])),
                 url=notify.link(f"/games/{game['id']}"), fields=fields, color="warning",
                 ping="player_stuck", ping_users=owners, game_id=game["id"])
+    _push_stuck(game, slot, note, hints, owners)
+
+
+def _push_stuck(game: sqlite3.Row, slot: sqlite3.Row, note: str, hints: list[dict], owners: set[int]) -> None:
+    """In the browser: the players whose worlds hold what a stuck player waits for (their hinted items), each with
+    their part of it. When nobody's world is known to, everyone else in the game."""
+    players = {r["slot"]: r["user_id"] for r in db.query(
+        "SELECT slot, user_id FROM game_slots WHERE game_id = ? AND user_id IS NOT NULL", (game["id"],))}
+    held: dict[int, list[dict]] = {}
+    for hint in hints:
+        holder = players.get(hint["finder_slot"])
+        if holder is not None and holder != slot["user_id"]:
+            held.setdefault(holder, []).append(hint)
+    for holder, waiting in held.items():
+        _push_waiting(game, slot, holder, waiting)
+    if not held:
+        push.send("player_stuck", owners,
+                  lambda language: notify.tr("{player} is stuck", language=language, player=slot["name"]),
+                  lambda language: notify.tr("In {game}: {note}", language=language, game=game["name"], note=note)
+                  if note else notify.tr("In {game}, waiting for items.", language=language, game=game["name"]),
+                  path=f"/games/{game['id']}", urgency="high")
+
+
+def _push_waiting(game: sqlite3.Row, slot: sqlite3.Row, holder: int, waiting: list[dict]) -> None:
+    push.send("player_stuck", {holder},
+              lambda language: notify.tr("{player} waits for an item from your world" if len(waiting) == 1
+                                         else "{player} waits for {n} items from your world", language=language,
+                                         player=slot["name"], n=len(waiting)),
+              lambda language: notify.tr("In {game}: {items}", language=language, game=game["name"], items=", ".join(
+                  notify.tr("{item} at {location}", language=language, item=h["item"], location=h["location"])
+                  for h in waiting)),
+              path=f"/games/{game['id']}", urgency="high")
 
 
 @router.get("/games/{game_id}/start.ics")
@@ -1124,6 +1159,21 @@ def _announce_handover(game: sqlite3.Row, slot: sqlite3.Row, owner: str, to: sql
                                            (game["id"],))} - {slot["user_id"]}
     notify.emit("slot_handover", title, text, url=notify.link(f"/games/{game['id']}"), fields=fields, color="info",
                 ping="slot_handover", ping_users=ping_users, game_id=game["id"])
+    if to:
+        push.send("slot_handover", {to["id"]},
+                  lambda language: notify.tr("{owner} hands {player} over to you", language=language, owner=owner,
+                                             player=slot["name"]),
+                  lambda language: notify.tr("In {game}: take over the slot ({world}) on its page, with everything "
+                                             "found so far.", language=language, game=game["name"], world=slot["game"]),
+                  path=f"/games/{game['id']}")
+    else:
+        users = ping_users if ping_users is not None else {r["id"] for r in db.query("SELECT id FROM users")}
+        push.send("slot_handover", users - {slot["user_id"]},
+                  lambda language: notify.tr("{player} needs a new player", language=language, player=slot["name"]),
+                  lambda language: notify.tr("In {game}, {owner} hands over their slot ({world}). Whoever takes it "
+                                             "continues where they left off.", language=language, game=game["name"],
+                                             owner=owner, world=slot["game"]),
+                  path=f"/games/{game['id']}")
 
 
 @router.delete("/games/{game_id}/slots/{slot}/handover")

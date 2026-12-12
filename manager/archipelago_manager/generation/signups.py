@@ -22,6 +22,7 @@ from ..archipelago import apbridge
 from ..configs import configstore, yamlinfo
 from ..core import db, settings as app_settings
 from .. import notify
+from ..notify import push
 from ..core.config import CONFIG
 from .jobs import GENERATION, PLANDO_OPTIONS, JobRequestError, PreparedPlayer, check_players, create_job, prepare_player
 
@@ -518,6 +519,14 @@ def announce_open(signup_id: int, *, reopened: bool = False) -> None:
     notify.emit("signup", notify.tr("Sign-ups reopened: {name}" if reopened else "Sign-ups open: {name}",
                                     name=signup["name"]), text,
                 url=notify.link(f"/signups/{signup_id}"), fields=fields, color="info", ping="signup_open")
+    deadline = signup["deadline"]
+    push.send("signup_open", None,
+              lambda language: notify.tr("Sign-ups reopened: {name}" if reopened else "Sign-ups open: {name}",
+                                         language=language, name=signup["name"]),
+              lambda language: notify.tr("Enter your YAML within {time}.", language=language,
+                                         time=notify.duration(deadline - time.time(), language)) if deadline
+              else notify.tr("Enter your YAML until an administrator closes the sign-ups.", language=language),
+              path=f"/signups/{signup_id}", tag=f"signup-{signup_id}")
 
 
 def _remind(signup: sqlite3.Row) -> None:
@@ -533,6 +542,11 @@ def _remind(signup: sqlite3.Row) -> None:
                 url=notify.link(f"/signups/{signup['id']}"),
                 fields=[(notify.tr("Players"), _player_lines(rows))] if rows else None, color="warning",
                 ping="signup_closing", ping_users=missing)
+    push.send("signup_closing", missing,
+              lambda language: notify.tr("Sign-ups for {name} close soon", language=language, name=signup["name"]),
+              lambda language: notify.tr("They close in {time}, and you have not entered yet.", language=language,
+                                         time=notify.duration(deadline - time.time(), language)),
+              path=f"/signups/{signup['id']}", tag=f"signup-{signup['id']}")
 
 
 def tick(now: float | None = None) -> None:

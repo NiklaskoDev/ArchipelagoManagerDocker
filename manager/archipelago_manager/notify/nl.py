@@ -1,4 +1,4 @@
-"""The Discord notifications in Dutch: English text → Dutch text, for notify.tr().
+"""The notifications (Discord and browser) in Dutch: English text → Dutch text, for notify.tr().
 
 The {placeholders} must stay the same (a test checks that). Markdown and Discord timestamps come in through them.
 """
@@ -128,4 +128,35 @@ MESSAGES = {
     "Apply.":
         "Deze server draait {installed}. Werk de containerimage bij om hem te krijgen: op Unraid Docker → Check for "
         "updates → Apply.",
+
+    # browser notifications (push.py): plain text, no Markdown
+    "Notifications work": "Meldingen werken",
+    "This is how news about your games will reach this device.":
+        "Zo komt nieuws over je spellen op dit apparaat binnen.",
+    "A new item for {slot}": "Een nieuw item voor {slot}",
+    "{n} new items for {slot}": "{n} nieuwe items voor {slot}",
+    "{item} from {finder}": "{item} van {finder}",
+    "and {n} more": "en {n} meer",
+    "Connect to {address}.": "Verbind met {address}.",
+    "Its page says how to connect.": "Op de pagina staat hoe je verbindt.",
+    "{n} hinted items found for {slot}": "{n} items met hint gevonden voor {slot}",
+    "{finder} found it at {location} in {game}.": "{finder} vond het bij {location} in {game}.",
+    "{items} in {game}.": "{items} in {game}.",
+    "{player} waits for an item from your world": "{player} wacht op een item uit jouw wereld",
+    "{player} waits for {n} items from your world": "{player} wacht op {n} items uit jouw wereld",
+    "In {game}: {items}": "In {game}: {items}",
+    "{item} at {location}": "{item} bij {location}",
+    "{owner} hands {player} over to you": "{owner} draagt {player} aan je over",
+    "In {game}: take over the slot ({world}) on its page, with everything found so far.":
+        "In {game}: neem de slot ({world}) over op de pagina, met alles wat tot nu toe gevonden is.",
+    "You have not played {player} in {game} for {time}, and the others play on.":
+        "Je hebt {player} in {game} al {time} niet gespeeld, en de anderen spelen door.",
+    "Others wait for a hinted item in your world.": "Anderen wachten op een item met hint in jouw wereld.",
+    "Others wait for {n} hinted items in your world.": "Anderen wachten op {n} items met hint in jouw wereld.",
+    "It starts in {time}.": "Het begint over {time}.",
+    "The server is open: connect to {address}.": "De server is open: verbind met {address}.",
+    "Your files and how to connect are on its page.": "Je bestanden en hoe je verbindt staan op de pagina.",
+    "Enter your YAML within {time}.": "Stuur je YAML binnen {time} in.",
+    "They close in {time}, and you have not entered yet.":
+        "Ze sluiten over {time}, en je hebt je nog niet ingeschreven.",
 }
