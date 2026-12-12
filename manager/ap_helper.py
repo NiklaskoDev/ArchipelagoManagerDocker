@@ -385,6 +385,35 @@ def cmd_tracker(args) -> dict:
             "server_rules": rules}
 
 
+def cmd_spheres(args) -> dict:
+    """The locations found so far by their logical sphere, as Archipelago's own sphere tracker lists them: sphere 1 can
+    be reached from the start, each next one with the items of the ones before. The multidata records the spheres of
+    the locations whose item can be sent, so the numbers can differ from the spoiler log's playthrough. Per sphere and
+    player, how many locations it has and how many are checked. Works before the first save, too. A multiworld from an
+    Archipelago too old to record its spheres has none ("recorded" is false)."""
+    cmd_where(args)
+    md = decode_multidata(args.path)
+    save = load_save(args.save) if os.path.exists(args.save) else {}
+    names = Namer(md)
+    checks = save.get("location_checks", {})
+    placed = md.get("locations", {})
+    spheres = []
+    for sphere in md.get("spheres") or []:
+        players, found = [], []
+        for slot, locations in sorted(sphere.items()):
+            checked = set(locations) & set(checks.get((0, slot), ()))
+            players.append({"name": names.player(slot), "total": len(locations), "found": len(checked)})
+            game = md["slot_info"][slot].game if slot in md["slot_info"] else "Archipelago"
+            for location in sorted(checked):  # in the game's own order, so "Tile 2" before "Tile 10"
+                item, receiver, flags = placed[slot][location][:3]
+                found.append({"finder": names.player(slot), "receiver": names.player(receiver), "game": game,
+                              "item": names.lookup("item", receiver, item),
+                              "location": names.lookup("location", slot, location), "flags": int(flags)})
+        found.sort(key=lambda c: c["finder"].lower())  # stable: each finder's locations stay in order
+        spheres.append({"players": players, "found": found})
+    return {"recorded": "spheres" in md, "spheres": spheres}
+
+
 def cmd_build_save(args) -> dict:
     """A save for a multiworld from how a game stands elsewhere (an archipelago.gg room, ggimport.py): the checked
     locations, the items each slot received, the hints, aliases, client states and times, all of team 0. The server
@@ -837,6 +866,7 @@ COMMANDS = {
     "progress": cmd_progress,
     "names": cmd_names,
     "tracker": cmd_tracker,
+    "spheres": cmd_spheres,
     "build-save": cmd_build_save,
     "roll": cmd_roll,
     "check": cmd_check,
@@ -861,6 +891,9 @@ def main() -> None:
     p.add_argument("path", help="the multidata")
     p.add_argument("save", help="the server's save; need not exist yet")
     p.add_argument("slot", type=int)
+    p = sub.add_parser("spheres")
+    p.add_argument("path", help="the multidata")
+    p.add_argument("save", help="the server's save; need not exist yet")
     p = sub.add_parser("build-save")
     p.add_argument("path", help="the multidata")
     p.add_argument("state", help="JSON file: how the game stands (see cmd_build_save)")

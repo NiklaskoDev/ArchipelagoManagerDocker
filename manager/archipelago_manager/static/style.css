@@ -468,6 +468,19 @@ a.chip-link:hover { border-color: var(--accent); color: var(--accent-strong); }
 .config-group > summary:hover { background: var(--surface-2); }
 .config-group > summary input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
 .config-group > .table-wrap { border-top: 1px solid var(--border); }
+/* the game page's spheres (spheres.js): a group for each sphere that opens to its finds */
+.sphere-group + .sphere-group { border-top: 1px solid var(--border); }
+.sphere-group > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 10px 16px; cursor: pointer; list-style: none; }
+.sphere-group > summary::-webkit-details-marker { display: none; }
+.sphere-group > summary::after { content: "▸"; color: var(--muted); transition: transform .15s; margin-left: auto; }
+.sphere-group[open] > summary::after { transform: rotate(90deg); }
+.sphere-group > summary:hover { background: var(--surface-2); }
+.sphere-group .sphere-name { font-weight: 600; min-width: 5.5em; }
+.sphere-group > summary .progress-wrap { flex: 0 1 280px; }
+.sphere-group .sphere-left { flex: 1 1 220px; min-width: 0; }
+.sphere-group .table-wrap { border-top: 1px solid var(--border); }
+.sphere-group .table td { padding-top: 8px; padding-bottom: 8px; }
+.sphere-group .sphere-empty { padding: 0 16px 12px; margin: 0; }
 /* the config editor: the file on the left, its details beside it; one column on narrow screens */
 .editor-layout { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr) minmax(260px, 340px); align-items: start; }
 @media (max-width: 900px) { .editor-layout { grid-template-columns: minmax(0, 1fr); } }
