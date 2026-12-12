@@ -25,7 +25,7 @@ const ACTIONS = {
   "apworld.add": () => t("Added a custom game"), "apworld.approve": () => t("Approved a custom game"), "apworld.delete": () => t("Removed a custom game"),
   "source.add": () => t("Added a GitHub repository"), "source.approve": () => t("Approved a GitHub repository"),
   "source.update": () => t("Installed a new release"), "source.check": () => t("Checked for a new release"), "source.delete": () => t("Removed a GitHub repository"),
-  "config.change": () => t("Changed a config"), "config.delete": () => t("Deleted a config"), "config.share": () => t("Shared or stopped sharing a config"),
+  "config.change": () => t("Changed a YAML"), "config.delete": () => t("Deleted a YAML"), "config.share": () => t("Shared or stopped sharing a YAML"),
   "job.start": () => t("Started a generation"), "job.cancel": () => t("Cancelled a generation"), "job.delete": () => t("Deleted a generation"),
   "job.preset_add": () => t("Saved a template of generation options"), "job.preset_change": () => t("Changed a template of generation options"),
   "job.preset_delete": () => t("Deleted a template of generation options"),
@@ -36,10 +36,10 @@ const ACTIONS = {
 };
 const AREAS = [["", () => t("Everything")], ["game", () => t("Games")], ["slot", () => t("Slots")], ["job", () => t("Generation")],
   ["signup", () => t("Sign-up rounds")], ["user", () => t("Users")], ["settings", () => t("Settings")], ["apworld", () => t("Custom AP Worlds")],
-  ["source", () => t("GitHub repositories")], ["config", () => t("Configs")], ["rom", () => t("Base ROMs")], ["system", () => t("System")]];
+  ["source", () => t("GitHub repositories")], ["config", () => t("YAMLs")], ["rom", () => t("Base ROMs")], ["system", () => t("System")]];
 const DETAIL_KEYS = { changed: () => t("changed"), command: () => t("command"), slot: () => t("slot"), role: () => t("role"),
   disabled: () => t("disabled"), password: () => t("password"), discord: () => t("Discord"), game: () => t("game"),
-  configs: () => t("configs"), action: () => t("action"), done: () => t("done"), name: () => t("name"), status: () => t("status"),
+  configs: () => t("YAMLs"), action: () => t("action"), done: () => t("done"), name: () => t("name"), status: () => t("status"),
   to: () => t("to"), previous: () => t("from"), version: () => t("version"),
   token: () => t("API token"), access: () => t("access"), owner: () => t("owner"), uses: () => t("uses"), days: () => t("days"),
   invite: () => t("invite"), tokens_revoked: () => t("API tokens revoked") };

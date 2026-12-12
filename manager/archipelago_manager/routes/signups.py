@@ -298,7 +298,7 @@ def add_entry(signup_id: int, body: NewEntry, user: sqlite3.Row = Depends(curren
     config = db.query_one("SELECT * FROM configs WHERE id = ?", (body.config_id,))
     # Players enter their own configs; an admin can also enter someone's config for them
     if not config or (config["user_id"] != user["id"] and not is_admin(user)):
-        raise HTTPException(404, "No such config")
+        raise HTTPException(404, "No such YAML")
     try:
         result = signups.add_entry(signup_id, config, by_admin=manages(row, user))
     except signups.SignupError as e:

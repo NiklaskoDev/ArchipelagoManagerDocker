@@ -128,7 +128,7 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
       const result = await post(`/api/games/${id}/slots/${slot.slot}/handover/accept`);
       applyGame(result);
       toast(t("You now own {slot}", { slot: slot.name }), "success");
-      if (result.configs_added) toast(t("Your YAML was added to your configs"), "success");
+      if (result.configs_added) toast(t("Your YAML was added to “My YAMLs”"), "success");
     }) }, t("Take over"));
   }
 
@@ -353,8 +353,8 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
         try {
           const result = await post(`/api/games/${id}/slots/${slot.slot}/assign`, { user_id: sel.value ? Number(sel.value) : null });
           applyGame(result);
-          if (result.configs_added) toast(plural(result.configs_added, "Copied {n} config file from this game into the user's library",
-            "Copied {n} config files from this game into the user's library"), "success");
+          if (result.configs_added) toast(plural(result.configs_added, "Copied {n} YAML file from this game into the user's library",
+            "Copied {n} YAML files from this game into the user's library"), "success");
         } catch (err) { toast(err.message, "error"); applyGame(await get(`/api/games/${id}`)); }
       };
       const add = friendControl(slot);
@@ -370,7 +370,7 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
         const result = await post(`/api/games/${id}/slots/${slot.slot}/claim`);
         applyGame(result);
         toast(t("You now own {slot}", { slot: slot.name }), "success");
-        if (result.configs_added) toast(t("Your YAML was added to your configs"), "success");
+        if (result.configs_added) toast(t("Your YAML was added to “My YAMLs”"), "success");
       }) }, t("This is mine"));
     }
     return h("span", { class: "muted" }, t("unclaimed"));

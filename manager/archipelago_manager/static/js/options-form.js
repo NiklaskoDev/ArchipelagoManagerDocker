@@ -88,7 +88,7 @@ export function optionsForm(schema, state, { onChange }) {
     h("div", { class: "card stack" },
       h("div", { class: "form-grid" },
         field(t("Player name"), nameInput, t("Your slot name in the game, at most 16 characters.")),
-        field(t("Description"), descriptionInput, t("Optional. Helps you tell your configs apart.")),
+        field(t("Description"), descriptionInput, t("Optional. Helps you tell your YAMLs apart.")),
         presetSelect ? field(t("Preset"), presetSelect, t("Option sets the game's authors suggest.")) : null),
       filter),
     others,

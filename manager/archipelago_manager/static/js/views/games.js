@@ -65,7 +65,7 @@ export default async function render({ root, cleanup, isCurrent }) {
   function draw(games) {
     clear(roundsHost).append(...rounds.map(roundBanner));
     clear(emptyHost).append(games.length || rounds.length ? null : empty(t("No games here yet"),
-      organizer ? t("Upload the zip of a pregenerated multiworld, or generate one from player configs.")
+      organizer ? t("Upload the zip of a pregenerated multiworld, or generate one from player YAMLs.")
         : t("You will see a game here once an administrator adds you to one."),
       organizer ? h("button", { class: "btn primary", type: "button", onclick: action(uploadDialog) }, icon("upload", 14), t("Add a game")) : null,
       organizer ? h("a", { class: "btn", href: "#/generate" }, icon("zap", 14), t("Generate")) : null));

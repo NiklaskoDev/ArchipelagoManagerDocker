@@ -5,8 +5,8 @@
 Games that are not part of Archipelago itself come as `.apworld` files.
 
 - An admin uploads one under **Custom AP Worlds**. It is installed immediately and available for generating, and players
-  can create configs for it in the [options form](players.md#the-options-form) with the world's own options.
-- When a config or an uploaded seed needs a game that is not installed, a prompt says which one and offers to add it.
+  can create YAMLs for it in the [options form](players.md#the-options-form) with the world's own options.
+- When a YAML or an uploaded seed needs a game that is not installed, a prompt says which one and offers to add it.
   *Hosting a seed does not need the APWorld* (the seed carries what the server needs), but players need it to patch and
   play: the list of all games at the top of the page links each installed custom game's file.
 - Users can *submit* an APWorld; it waits for an admin to approve it (switch this off under Admin → Settings). Below
@@ -46,7 +46,7 @@ ones only players need to patch are folded away below.
   under the name it expects; the name of the uploaded file does not matter.
 - A wrong dump, another region or revision, or a different game is refused and not kept.
 - *Replace* swaps a ROM, and the bin icon removes one.
-- When a ROM is missing, the generate page, the config and the sign-up round say so, and administrators get an
+- When a ROM is missing, the generate page, the YAML and the sign-up round say so, and administrators get an
   *Upload the ROM* button right there. Generating is refused right away instead of failing in the queue, or at a
   round's deadline.
 

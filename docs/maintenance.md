@@ -6,7 +6,7 @@ Everything lives in the `/config` volume:
 
 | Path | Contents |
 |---|---|
-| `manager.sqlite3` | Users, settings, config and game metadata, the progress history |
+| `manager.sqlite3` | Users, settings, YAML and game metadata, the progress history |
 | `configs/` | Player YAMLs, one folder per user |
 | `games/<id>/` | Multiworld data, the server's save file (`multidata.apsave`), patch files, log |
 | `games/<id>/backups/` | Copies of the save (see below) |
@@ -36,7 +36,7 @@ stay on an older (or try a newer) Archipelago can run on a further version insta
 
 **On the server:** when a newer Archipelago release exists, admins see a notice on the dashboard and under
 *Admin → Settings → System* (the manager asks GitHub once at start and then twice a day; `UPDATE_CHECK=false` turns
-that off). To update, pull the newer image: on Unraid, *Docker → Check for updates → Apply*. Users, configs, games and
+that off). To update, pull the newer image: on Unraid, *Docker → Check for updates → Apply*. Users, YAMLs, games and
 saves stay, and games that were running start again. Custom APWorlds can stop loading on a new Archipelago version;
 *Custom AP Worlds* and the System page show which.
 
@@ -59,7 +59,7 @@ approve pull requests*. You can also run the workflow by hand (*Actions → Arch
 - **Players cannot connect.** Check the address under *Connect* on the game page (set *Public address*), that the port is
   published by Docker and forwarded by your router, and that the game is *Running*.
 - **"Not installed on this server" for a game.** Add the APWorld under *Custom AP Worlds*. After installing, existing
-  configs are re-checked automatically.
+  YAMLs are re-checked automatically.
 - **A custom world shows "Not loaded".** The tooltip and the System page show the reason, usually an incompatible
   Archipelago version. A file that is not a valid zip is moved to `quarantine/` in the data folder, because
   Archipelago refuses to start with such a file in its worlds folder.

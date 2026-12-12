@@ -11,7 +11,7 @@ const ROUTES = [
   [/^\/games\/(\d+)$/, () => import("./views/game.js"), "games", () => t("Games")],
   [/^\/archive$/, () => import("./views/archive.js"), "games", () => t("Archive")],
   [/^\/configs$/, () => import("./views/configs.js"), "configs", () => (isAdmin() ? t("Player YAMLs") : t("My YAMLs"))],
-  [/^\/configs\/new$/, () => import("./views/config-edit.js"), "configs", () => t("New config")],
+  [/^\/configs\/new$/, () => import("./views/config-edit.js"), "configs", () => t("New YAML")],
   [/^\/configs\/(\d+)$/, () => import("./views/config-edit.js"), "configs", () => t("My YAMLs")],
   [/^\/friends$/, () => import("./views/friends.js"), null, () => t("Friends")],
   [/^\/generate$/, () => import("./views/generate.js"), "generate", () => t("Generate")],

@@ -309,8 +309,8 @@ export function missingGamesPanel(items, onChange) {
   const admin = isAdmin();
   return h("div", { class: "stack missing-panel" }, items.map((item) => {
     const usedBy = [
-      ...item.configs.map((c) => (admin && c.owner ? t("config {name} ({owner})", { name: c.name, owner: c.owner })
-        : t("config {name}", { name: c.name }))),
+      ...item.configs.map((c) => (admin && c.owner ? t("YAML {name} ({owner})", { name: c.name, owner: c.owner })
+        : t("YAML {name}", { name: c.name }))),
       ...item.games.map((g) => t("game {name}", { name: g.name })),
     ];
     const shown = usedBy.slice(0, 4).join(", ");
@@ -482,9 +482,9 @@ function drawConfigCheck(body, r) {
   const fileWarnings = [...r.warnings, ...r.missing_roms.map((game) => t("{game} needs its base ROM on the server before it can be generated.", { game }))];
   const warned = fileWarnings.length || r.players.some((p) => p.warnings.length);
   clear(body).append(
-    r.ok ? banner("ok", icon("check", 18), h("div", { class: "grow" }, h("strong", {}, t("Archipelago takes this config.")),
+    r.ok ? banner("ok", icon("check", 18), h("div", { class: "grow" }, h("strong", {}, t("Archipelago takes this YAML.")),
       warned ? [" ", t("Have a look at the warnings, though.")] : null))
-      : banner("error", icon("alert", 18), h("div", { class: "grow" }, h("strong", {}, t("The generator would stop at this config.")),
+      : banner("error", icon("alert", 18), h("div", { class: "grow" }, h("strong", {}, t("The generator would stop at this YAML.")),
         " ", t("Fix what is listed below, then check again."))),
     list(r.errors, "bad"), list(fileWarnings, "warn"),
     r.players.map((p) => h("div", { class: "stack tight" },
@@ -884,7 +884,7 @@ export function updateBanner(update) {
     h("strong", {}, t("Archipelago {version} is available", { version: update.latest })), " ",
     t("(this server runs {version}).", { version: update.installed }),
     h("div", { class: "small" }, t("Update the container image to get it: on Unraid, Docker → Check for updates → Apply."), " ",
-      t("Users, configs and games are kept, and running games start again.")),
+      t("Users, YAMLs and games are kept, and running games start again.")),
     h("div", { class: "small" },
       update.url ? [h("a", { href: update.url, target: "_blank", rel: "noopener" }, t("Release notes")), " · "] : null,
       h("a", { href: README_UPDATING, target: "_blank", rel: "noopener" }, t("No newer image offered yet?")))));

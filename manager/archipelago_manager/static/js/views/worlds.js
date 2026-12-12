@@ -114,7 +114,7 @@ export default async function render({ root, isCurrent }) {
           (admin || (a.status === "pending" && a.uploaded_by === state.user.id)) ? h("button", { class: "btn sm ghost icon-only", type: "button", title: t("Remove"), "aria-label": t("Remove"),
             onclick: action(async () => {
               const what = a.status === "pending" ? t("Reject this submission?")
-                : t("Remove {game}? Configs for it will stop working until it is added again.", { game: a.game });
+                : t("Remove {game}? YAMLs for it will stop working until it is added again.", { game: a.game });
               if (!(await confirmDialog(what, { danger: true, confirmText: a.status === "pending" ? t("Reject") : t("Remove") }))) return;
               await del(`/api/apworlds/${a.id}`);
               await load();

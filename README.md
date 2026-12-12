@@ -2,7 +2,7 @@
 
 A Docker container, built for [Unraid](https://unraid.net) but happy on any Docker host, that hosts, generates and
 distributes [Archipelago](https://archipelago.gg) multiworld randomizers through a web UI. Admins run the server;
-players log in to keep their YAML configs, see their games and download their patch files.
+players log in to keep their YAMLs, see their games and download their patch files.
 
 ## What it does
 
@@ -17,19 +17,19 @@ players log in to keep their YAML configs, see their games and download their pa
 - **Hosts pregenerated games.** Upload the zip a generator produced (or just the `.archipelago` file). The patch files
   are extracted and handed to the players they belong to, matched by slot name. YAMLs bundled in the zip are copied
   into the library of the user who owns the slot.
-- **Stores configs per user.** Everyone has a private library of player YAMLs: upload one, or create it in a form with
+- **Stores YAMLs per user.** Everyone has a private library of player YAMLs: upload one, or create it in a form with
   every option of the game (custom games included), like the player options page on archipelago.gg. The YAML can be
   edited directly too, or started from the documented template. *Check* asks Archipelago whether the generator would
-  take a config, and lists every problem it finds, before anyone generates. Players can share a config with everyone,
+  take a YAML, and lists every problem it finds, before anyone generates. Players can share a YAML with everyone,
   with their friends or with the friends they choose, and the others copy it into their own library with their own
   player name.
-- **Friends.** Players add each other by name and answer requests on their dashboard. Friends share configs with each
-  other alone, and a player who generates can pick their friends' configs, which puts those friends in the game.
-- **Generates games.** Pick configs, choose spoiler level, seed, race mode, plando and an optional `meta.yaml`, and
-  generate with the real `Generate.py`. Options you use again (a race setup, an async one) are saved as templates. The result is imported as a game, with slots linked to the configs' owners, and
+- **Friends.** Players add each other by name and answer requests on their dashboard. Friends share YAMLs with each
+  other alone, and a player who generates can pick their friends' YAMLs, which puts those friends in the game.
+- **Generates games.** Pick YAMLs, choose spoiler level, seed, race mode, plando and an optional `meta.yaml`, and
+  generate with the real `Generate.py`. Options you use again (a race setup, an async one) are saved as templates. The result is imported as a game, with slots linked to the YAMLs' owners, and
   can be hosted straight away. Jobs queue, show a live log and can be cancelled. *Generate again* repeats a game or a
-  job with the same configs and options and a new seed.
-- **Rolls weights, and runs mystery rounds.** *Roll* shows what a config with weights comes out as when the generator
+  job with the same YAMLs and options and a new seed.
+- **Rolls weights, and runs mystery rounds.** *Roll* shows what a YAML with weights comes out as when the generator
   rolls it. In a mystery round everyone joins with a name and plays what one file of weights rolls for them.
 - **Runs sign-up rounds.** An admin opens a round with a deadline; players enter their YAMLs, which are checked on the
   spot. A test generation before the deadline shows whether the entries generate together. When the deadline passes the
@@ -37,7 +37,7 @@ players log in to keep their YAML configs, see their games and download their pa
 - **Posts to Discord.** A webhook message when a game goes online or crashes, a player reaches their goal or says they
   are stuck, a slot is handed over, a hinted item is found, a game is generated, sign-ups open or close, a custom game waits for approval, or a
   new Archipelago version is out. A game can post to a channel of its own, and players can ask to be mentioned.
-- **Keeps custom games.** `.apworld` files are stored. If a config or a seed needs a game the server does not have, the
+- **Keeps custom games.** `.apworld` files are stored. If a YAML or a seed needs a game the server does not have, the
   UI says so and offers to add it. Regular users can *submit* an APWorld; an admin approves it.
 - **Runs every game on the Archipelago version it needs.** Besides the version in the image, admins can install
   further Archipelago releases from the web UI. Each game runs, and each generation generates, on the version chosen for
@@ -111,7 +111,7 @@ connections can be [encrypted](docs/configuration.md#encrypted-game-connections)
 
 - **[Configuration](docs/configuration.md)**: environment variables, the address players connect to, and encrypted
   game connections.
-- **[Playing](docs/players.md)**: configs, games and slots, the tracker, the text client, language and theme, API
+- **[Playing](docs/players.md)**: YAMLs, games and slots, the tracker, the text client, language and theme, API
   tokens.
 - **[Running the server](docs/admins.md)**: for administrators and organizers: generating, hosting and running games,
   sign-up rounds, users and settings.

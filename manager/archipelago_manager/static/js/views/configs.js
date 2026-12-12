@@ -37,7 +37,7 @@ export default async function render({ root, query, isCurrent }) {
       return box;
     }));
     const options = [
-      ["everyone", t("Every player on this server"), t("Anyone here can look at it and copy it into their configs.")],
+      ["everyone", t("Every player on this server"), t("Anyone here can look at it and copy it into their YAMLs.")],
       ["friends", t("All my friends"), t("Also the friends you add later.")],
       ["chosen", t("Only the friends I choose"), null],
     ];
@@ -84,10 +84,10 @@ export default async function render({ root, query, isCurrent }) {
   // Configs other players share: look at one, download it, or copy it into your own
   function drawShared(shared) {
     clear(sharedHost).append(h("h2", {}, t("Shared by players")),
-      h("p", { class: "muted small" }, t("Configs players offer to everyone, and those your friends share with you. Copy one into your configs to use it or change it; the original stays as it is."),
-        canGenerate() ? [" ", t("Your friends' configs can also be picked when you generate a game, which puts your friend in it.")] : null));
+      h("p", { class: "muted small" }, t("YAMLs players offer to everyone, and those your friends share with you. Copy one into your YAMLs to use it or change it; the original stays as it is."),
+        canGenerate() ? [" ", t("Your friends' YAMLs can also be picked when you generate a game, which puts your friend in it.")] : null));
     if (!shared.length) {
-      sharedHost.append(h("p", { class: "muted" }, t("Nobody shares a config yet. Share one of yours with the Share button next to it.")));
+      sharedHost.append(h("p", { class: "muted" }, t("Nobody shares a YAML yet. Share one of yours with the Share button next to it.")));
       return;
     }
     sharedHost.append(h("div", { class: "table-wrap" }, h("table", { class: "table" },
@@ -126,7 +126,7 @@ export default async function render({ root, query, isCurrent }) {
         detail.description ? h("p", {}, detail.description) : null, text),
       actions: [h("button", { class: "btn", type: "button", onclick: () => modal.close() }, t("Close")),
         detail.mine ? null : h("button", { class: "btn primary", type: "button", onclick: () => { modal.close(); copyDialog(detail); } },
-          icon("copy", 14), t("Copy to my configs"))],
+          icon("copy", 14), t("Copy to my YAMLs"))],
     });
   }
 
@@ -137,7 +137,7 @@ export default async function render({ root, query, isCurrent }) {
     copy.onclick = action(async () => {
       const created = await post(`/api/configs/${c.id}/copy`, { player_name: name.value.trim() || null });
       modal.close();
-      toast(t("Copied to your configs"), "success");
+      toast(t("Copied to your YAMLs"), "success");
       location.hash = `#/configs/${created.id}`;
     });
     const modal = openModal({
@@ -156,7 +156,7 @@ export default async function render({ root, query, isCurrent }) {
   // The search stays where it is while the table below it changes, so it keeps the focus
   let configs = [];
   const search = h("input", { class: "input", type: "search", placeholder: t("Search by file, player name or game…"),
-    "aria-label": t("Search configs") });
+    "aria-label": t("Search YAMLs") });
   search.oninput = () => drawTable();
   const tableHost = h("div");
   const card = h("div", { class: "card flush", style: { marginTop: "14px" } },
@@ -167,11 +167,11 @@ export default async function render({ root, query, isCurrent }) {
     clear(listHost);
     if (!configs.length) {
       listHost.append(dropArea(
-        h("h3", {}, t("No configs yet")),
-        h("p", { class: "muted" }, t("A config (YAML file) tells the randomizer which game you play and how it should be set up. Drop files here, or:")),
+        h("h3", {}, t("No YAMLs yet")),
+        h("p", { class: "muted" }, t("A YAML file tells the randomizer which game you play and how it should be set up. Drop files here, or:")),
         h("div", { class: "row center" },
           h("button", { class: "btn primary", type: "button", onclick: pickFiles }, icon("upload", 14), t("Upload YAML files")),
-          h("a", { class: "btn", href: "#/configs/new" }, icon("file", 14), t("Create a config")))));
+          h("a", { class: "btn", href: "#/configs/new" }, icon("file", 14), t("Create a YAML")))));
       return;
     }
     listHost.append(dropArea(null), card);
@@ -195,19 +195,19 @@ export default async function render({ root, query, isCurrent }) {
         h("td", {}, chips(c.games, c.missing_games)),
         h("td", { class: "muted" }, fmtAgo(c.updated_at)),
         h("td", { class: "actions" }, h("div", { class: "row", style: { justifyContent: "flex-end" } },
-          h("button", { class: "btn sm", type: "button", title: t("Find out whether the generator takes this config, without generating"),
+          h("button", { class: "btn sm", type: "button", title: t("Find out whether the generator takes this YAML, without generating"),
             onclick: () => configCheckDialog({ name: c.name, load: async () => (await get(`/api/configs/${c.id}`)).content,
               editHref: `#/configs/${c.id}` }) }, icon("check", 14), t("Check")),
           h("a", { class: "btn sm", href: `#/configs/${c.id}` }, icon("edit", 14), t("Edit")),
           c.user_id === state.user.id ? h("button", { class: "btn sm ghost", type: "button",
-            title: c.shared ? t("Change who sees this config, or stop sharing it") : t("Offer this config to the other players or to your friends"),
+            title: c.shared ? t("Change who sees this YAML, or stop sharing it") : t("Offer this YAML to the other players or to your friends"),
             onclick: action(() => shareDialog(c)) }, icon("users", 14), t("Share…"))
             : c.shared ? h("button", { class: "btn sm ghost", type: "button", onclick: action(() => stopSharing(c)) }, icon("users", 14), t("Stop sharing")) : null,
           h("a", { class: "btn sm ghost icon-only", href: `/api/configs/${c.id}/download`, "aria-label": t("Download"), title: t("Download") }, icon("download", 14)),
           h("button", { class: "btn sm ghost icon-only", type: "button", "aria-label": t("Delete"), title: t("Delete"), onclick: action(async () => {
             if (!(await confirmDialog(t("Delete {name}?", { name: c.name }), { danger: true, confirmText: t("Delete") }))) return;
             await del(`/api/configs/${c.id}`);
-            toast(t("Config deleted"), "success");
+            toast(t("YAML deleted"), "success");
             await load();
           }) }, icon("trash", 14)))))))))
       : h("p", { class: "muted list-none" }, t("Nothing matches.")));
@@ -222,7 +222,7 @@ export default async function render({ root, query, isCurrent }) {
     for (const f of files) form.append("files", f);
     try {
       const result = await api("POST", "/api/configs", form);
-      if (result.created.length) toast(plural(result.created.length, "Added {n} config", "Added {n} configs"), "success");
+      if (result.created.length) toast(plural(result.created.length, "Added {n} YAML", "Added {n} YAMLs"), "success");
       for (const e of result.errors) toast(`${e.filename}: ${tServer(e.error)}`, "error");
       const games = [...new Set(result.created.flatMap((c) => c.missing_games))];
       promptMissingGames(games.map((game) => ({
@@ -244,14 +244,14 @@ export default async function render({ root, query, isCurrent }) {
     return zone;
   }
 
-  const allToggle = admin ? checkbox(t("Show everyone's configs"), false) : null;
+  const allToggle = admin ? checkbox(t("Show everyone's YAMLs"), false) : null;
   if (allToggle) allToggle.input.onchange = () => { showAll = allToggle.input.checked; load(); };
 
   root.append(
     pageHeader(admin ? t("Player YAMLs") : t("My YAMLs"), t("YAML files that describe how each player's game is randomized."),
       allToggle,
       h("button", { class: "btn", type: "button", onclick: pickFiles }, icon("upload", 14), t("Upload YAML")),
-      h("a", { class: "btn primary", href: "#/configs/new" }, icon("plus", 14), t("New config"))),
+      h("a", { class: "btn primary", href: "#/configs/new" }, icon("plus", 14), t("New YAML"))),
     fileInput, missingHost, listHost, sharedHost);
   await load();
   if (query.get("shared")) sharedHost.scrollIntoView({ block: "start" });

@@ -244,13 +244,13 @@ export default async function render({ root, params, query, cleanup, setDirtyChe
   });
 
   root.append(
-    h("div", { class: "muted small" }, h("a", { href: "#/configs" }, t("← All configs"))),
-    pageHeader(id === null ? t("New config") : config.name, t("Set the options in the form or edit the YAML directly. Everything is checked when you save."),
+    h("div", { class: "muted small" }, h("a", { href: "#/configs" }, t("← All YAMLs"))),
+    pageHeader(id === null ? t("New YAML") : config.name, t("Set the options in the form or edit the YAML directly. Everything is checked when you save."),
       h("button", { class: "btn", type: "button", title: t("Find out whether the generator takes the file as it is in the editor, saved or not"),
         onclick: action(async () => {
           if (mode === "form" && needsWrite()) editor.value = await writeForm();
           const text = editor.value;
-          configCheckDialog({ name: nameInput.value || t("New config"), load: async () => text });
+          configCheckDialog({ name: nameInput.value || t("New YAML"), load: async () => text });
         }) }, icon("check", 14), t("Check")),
       h("button", { class: "btn", type: "button", title: t("See what the weights, random ranges and triggers of this file come out as"),
         onclick: action(rollDialog) }, icon("dice", 14), t("Roll")),
@@ -260,7 +260,7 @@ export default async function render({ root, params, query, cleanup, setDirtyChe
         await del(`/api/configs/${id}`);
         saved = { text: editor.value, name: nameInput.value };
         formDirty = false;
-        toast(t("Config deleted"), "success");
+        toast(t("YAML deleted"), "success");
         location.hash = "#/configs";
       }) }, icon("trash", 14), t("Delete")) : null,
       save),
@@ -287,10 +287,10 @@ async function renderPicker(root) {
   };
   search.oninput = draw;
   draw();
-  root.append(h("div", { class: "muted small" }, h("a", { href: "#/configs" }, t("← All configs"))),
-    pageHeader(t("New config"), t("Pick the game you want to play. You then choose its options in a form, custom games included.")),
+  root.append(h("div", { class: "muted small" }, h("a", { href: "#/configs" }, t("← All YAMLs"))),
+    pageHeader(t("New YAML"), t("Pick the game you want to play. You then choose its options in a form, custom games included.")),
     h("div", { class: "stack" }, search, list,
       h("div", { class: "row" }, h("a", { class: "btn", href: "#/configs/new?game=__blank__" }, t("Start with an empty file")),
-        h("a", { class: "btn", href: "#/configs?shared=1" }, icon("users", 14), t("Copy a config another player shares")))));
+        h("a", { class: "btn", href: "#/configs?shared=1" }, icon("users", 14), t("Copy a YAML another player shares")))));
   search.focus();
 }

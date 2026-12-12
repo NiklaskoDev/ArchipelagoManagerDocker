@@ -112,7 +112,7 @@ export default async function render({ root, cleanup, isCurrent }) {
   }
 
   root.append(
-    pageHeader(t("Welcome, {name}", { name: state.user.username }), admin ? t("Overview of this server.") : t("Your games and player configs.")),
+    pageHeader(t("Welcome, {name}", { name: state.user.username }), admin ? t("Overview of this server.") : t("Your games and player YAMLs.")),
     system?.update?.update_available ? h("div", { class: "page-banner" }, updateBanner(system.update)) : null,
     tlsBanner(system?.tls) ? h("div", { class: "page-banner" }, tlsBanner(system.tls)) : null,
     missingHost,
@@ -135,7 +135,7 @@ export default async function render({ root, cleanup, isCurrent }) {
       h("p", {}, t("Players need a YAML file that describes how their game should be randomized. Upload yours or create one here.")),
       h("div", { class: "row" },
         h("a", { class: "btn primary", href: "#/configs" }, icon("upload", 14), t("Upload a YAML")),
-        h("a", { class: "btn", href: "#/configs/new" }, icon("file", 14), t("Create a config"))))));
+        h("a", { class: "btn", href: "#/configs/new" }, icon("file", 14), t("Create a YAML"))))));
   }
 
   every(6000, load, cleanup);
