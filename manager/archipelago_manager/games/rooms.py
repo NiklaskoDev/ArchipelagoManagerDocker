@@ -235,6 +235,7 @@ class RoomManager:
         self._recorded: dict[int, dict] = {}
         self._background: set[asyncio.Task] = set()
         self._trackers: dict[tuple[int, int], tuple[tuple[float, int] | None, dict]] = {}
+        self._spheres: dict[int, tuple[tuple[float, int] | None, dict]] = {}
         # one reading of a save at a time per game (and per tracker): the others wait and then share its result
         self._reading: dict[tuple, asyncio.Lock] = {}
 
@@ -245,6 +246,7 @@ class RoomManager:
         self._seen.clear()
         self._recorded.clear()
         self._trackers.clear()
+        self._spheres.clear()
         self.closing = False
 
     def room(self, game_id: int) -> Room:
@@ -730,6 +732,7 @@ class RoomManager:
         self._recorded.pop(game_id, None)
         for key in [k for k in self._trackers if k[0] == game_id]:
             del self._trackers[key]
+        self._spheres.pop(game_id, None)
 
     async def tracker(self, game_id: int, slot: int) -> dict:
         """One slot's items, locations and hints with names (see ap_helper.cmd_tracker). Read again only when the save
@@ -753,6 +756,25 @@ class RoomManager:
         self._trackers[game_id, slot] = (key, data)
         return data
 
+    async def spheres(self, game_id: int) -> tuple[str, dict]:
+        """The locations found so far by their logical sphere (see ap_helper.cmd_spheres), and a version that changes
+        with the save. Read again only when the save changed. Raises apbridge.APBridgeError if Archipelago cannot read
+        the game."""
+        async with self._reading.setdefault(("spheres", game_id), asyncio.Lock()):
+            path = gamepaths.save_path(game_id)
+            try:
+                stat = path.stat()
+                key: tuple[float, int] | None = (stat.st_mtime, stat.st_size)
+            except FileNotFoundError:
+                key = None
+            cached = self._spheres.get(game_id)
+            if not cached or cached[0] != key:
+                data = await apbridge.run_helper("spheres", str(gamepaths.multidata_path(game_id)), str(path),
+                                                 timeout=60, version=apbridge.game_version(game_id))
+                data.pop("ok", None)
+                cached = self._spheres[game_id] = (key, data)
+            return (f"{key[0]}-{key[1]}" if key else "unsaved"), cached[1]
+
     def forget(self, game_id: int) -> None:
         self.rooms.pop(game_id, None)
         activity.forget(game_id)
@@ -763,6 +785,7 @@ class RoomManager:
         self._recorded.pop(game_id, None)
         for key in [k for k in self._trackers if k[0] == game_id]:
             del self._trackers[key]
+        self._spheres.pop(game_id, None)
 
     # ------------------------------------------------------------------------------------------------------------
     # notifications

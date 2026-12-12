@@ -70,6 +70,46 @@ def test_a_slots_tracker(admin, make_user):
     admin.delete(f"/api/games/{gid}")
 
 
+def test_the_sphere_tracker(admin, make_user):
+    """Every location found so far by its logical sphere, for everyone who sees the game."""
+    _ann_name, ann = make_user("ann")
+    _other_name, other = make_user("other")
+    gid, _job = make_game(admin, names=("Sph", "Ere"), owners={"Sph": ann})
+    url = f"/api/games/{gid}/spheres"
+
+    # before anyone played: the spheres with how many locations each player has in them, nothing found
+    before = ann.get(url).json()
+    assert before["recorded"] is True and before["version"] == "unsaved" and before["spheres"]
+    assert all(s["found"] == [] and all(p["found"] == 0 for p in s["players"]) for s in before["spheres"])
+    totals = {}
+    for sphere in before["spheres"]:
+        for player in sphere["players"]:
+            totals[player["name"]] = totals.get(player["name"], 0) + player["total"]
+    assert totals == {"Sph": 25, "Ere": totals["Ere"]} and totals["Ere"] > 0  # ChecksFinder has 25 locations
+    # like the game's activity feed: not for those who do not see the game
+    assert other.get(url).status_code == 404
+
+    admin.post(f"/api/games/{gid}/start")
+    port = wait_state(admin, gid, "running")["port"]
+    with APClient(port, "Sph", "ChecksFinder") as client:
+        checked = client.missing[:4]
+        client.check(4)
+    save_now(admin, gid)
+
+    after = ann.get(url).json()
+    assert after["version"] != "unsaved"
+    found = [(number, c) for number, s in enumerate(after["spheres"], 1) for c in s["found"]]
+    assert sorted(c["location"] for _n, c in found) == sorted(tile(location) for location in checked)
+    for number, c in found:
+        assert c["finder"] == "Sph" and c["game"] == "ChecksFinder" and c["receiver"] in ("Sph", "Ere") and c["item"]
+        assert next(p for p in after["spheres"][number - 1]["players"] if p["name"] == "Sph")["found"] >= 1
+    assert sum(p["found"] for s in after["spheres"] for p in s["players"]) == 4
+    # what the browser has already comes back as unchanged while the save is the same
+    assert ann.get(url, params={"known": after["version"]}).json() == {"version": after["version"], "unchanged": True}
+    admin.post(f"/api/games/{gid}/stop")
+    admin.delete(f"/api/games/{gid}")
+
+
 def test_hint_points_and_release_and_collect(admin, make_user):
     """The tracker shows what the server's rules give a player, and the player releases and collects from the page."""
     _ann_name, ann = make_user("ann")

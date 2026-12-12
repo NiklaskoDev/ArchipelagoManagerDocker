@@ -886,6 +886,18 @@ async def slot_tracker(game_id: int, slot: int, user: sqlite3.Row = Depends(curr
     return {**data, **slot_rules(data, rules)}
 
 
+@router.get("/games/{game_id}/spheres")
+async def game_spheres(game_id: int, known: str = "", user: sqlite3.Row = Depends(current_user)) -> dict:
+    """Every location found so far by its logical sphere (ap_helper.cmd_spheres): for everyone who sees the game, like
+    its activity feed, which tells the same finds. `known` is the version the browser already has: while the save is
+    the same, only that comes back."""
+    get_game(game_id, user)
+    version, data = await ROOMS.spheres(game_id)
+    if known == version:
+        return {"version": version, "unchanged": True}
+    return {"version": version, **data}
+
+
 # ----------------------------------------------------------------------------------------------------------------------
 # text client: the manager connects to the server as the player (textclient.py)
 # ----------------------------------------------------------------------------------------------------------------------

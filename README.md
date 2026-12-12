@@ -60,6 +60,8 @@ players log in to keep their YAMLs, see their games and download their patch fil
   `!remaining`, …) on the game page, without Archipelago's own text client.
 - **Progress over time and an archive.** A chart shows how far each player got and when; games that are over move to
   an archive page, finished (with the playing time and who reached their goal when) or aborted.
+- **A sphere tracker.** Every location found so far, by its logical sphere, with how much of each sphere is found and
+  whose locations are still open: how far the multiworld has come and where it waits.
 - **Small things that save time.** *Open in Archipelago* starts a player's client already connected to their slot;
   hints are marked priority or avoid from the browser; planned starts and sign-up deadlines go into the calendar; a
   game page in a background tab counts what is new in its title; lists can be searched; light or dark as you like.

@@ -16,12 +16,13 @@ What players do in the web UI: their YAMLs, their games and slots, the tracker, 
    **Games** with the server address, password, your slot name and your files. If the game allows it you can *claim*
    a slot yourself ("This is mine"). The search above the list finds a game by its name, its worlds or your slot name.
    A game with many worlds shows the first six there (one missing on this server first); *+N more* shows the rest.
-   - A game's page has three tabs. **Play**: *Connect* (the address, the password, and your slot with its files and
+   - A game's page has four tabs. **Play**: *Connect* (the address, the password, and your slot with its files and
      what you do with it; and the spectator page and its overlay for OBS, if the game has a spectator link, to pass on
      or to put in your stream), *Your tracker*, and *Chat and activity*. **Players**: everyone's slots, with their owner,
      progress and status, and *Progress over time*. *Add friend* next to an owner sends them a friend request (*Accept
-     friend request* when they asked you first; *friend* when you are friends already). **Manage**, for whoever runs
-     the game. The address keeps the tab, so a link or a reload opens the same one.
+     friend request* when they asked you first; *friend* when you are friends already). **Spheres**: every location
+     found so far, by its logical sphere (12. below). **Manage**, for whoever runs the game. The address keeps the
+     tab, so a link or a reload opens the same one.
 3. Download your patch file(s), patch your game, and connect with the Archipelago client of your game. If the game is
    *Asleep*, opening its page wakes it up: connect once it shows *Running*. When there was no port free for it while
    it slept, it may come back on a different port, so take the address from the page.
@@ -112,7 +113,15 @@ What players do in the web UI: their YAMLs, their games and slots, the tracker, 
     slots below it show each
     player's progress, and when they reached their goal; once it is over, a table of results lists who reached their
     goal first, and after how long, then who got furthest.
-12. **Archive:** *Games → Archive* lists the games you were in that are over, *Finished* (every player reached their
+12. **Spheres** (the game page's *Spheres* tab) lists every location found so far by its logical sphere, as
+    Archipelago's own sphere tracker does: sphere 1 can be reached from the start, sphere 2 with the items found in
+    sphere 1, and so on, so the spheres show how far the multiworld has come and where it waits. Each sphere shows how
+    many of its locations are found, whose are still open and how many (only how many, not which), and opens to its
+    finds: who found what for whom, and where. The spheres that are partly found are open at first; the filter finds
+    a player, an item or a location in all of them. Locations whose item cannot be sent are left out, so the numbers
+    can differ from the playthrough in the spoiler log. A multiworld from an Archipelago version that did not record
+    spheres yet has none to show. Like *Activity*, it is for everyone who sees the game.
+13. **Archive:** *Games → Archive* lists the games you were in that are over, *Finished* (every player reached their
     goal) or *Aborted* (moved there before that), with when they ended, the playing time, how many reached their goal,
     and a link to the results. Filter by outcome or search by game, world or slot name.
 
