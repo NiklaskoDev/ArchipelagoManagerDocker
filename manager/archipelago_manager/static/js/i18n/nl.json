@@ -745,6 +745,8 @@
   "Set it here": "Hier instellen",
   "Set password": "Wachtwoord instellen",
   "Set status": "Status instellen",
+  "Set your status": "Je status instellen",
+  "Set the status of {slot}": "Status van {slot} instellen",
   "Set the options in the form or edit the YAML directly. Everything is checked when you save.": "Stel de opties in met het formulier of bewerk de YAML direct. Bij het opslaan wordt alles gecontroleerd.",
   "Settings": "Instellingen",
   "Settings saved": "Instellingen opgeslagen",

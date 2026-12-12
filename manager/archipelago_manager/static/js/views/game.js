@@ -279,17 +279,24 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
   // -------------------------------------------------------------------------------------------------------------------
   // slots
   // -------------------------------------------------------------------------------------------------------------------
+  // Whether the player is connected, and what they say about how they are doing. A click sets it for the player's own
+  // slots, and for every slot when the viewer runs the game (set_slot_status lets them).
   function statusCell(slot) {
     if (slot.type === 2) return h("span", { class: "muted" }, t("Group"));
     if (slot.type !== 1) return h("span", { class: "muted" }, t("Spectator"));
     const kind = { online: "ok", goal: "ok", offline: "muted" }[slot.status];
     const label = { online: t("Online"), goal: t("Goal complete"), offline: slot.last_activity ? t("Seen {ago}", { ago: fmtAgo(slot.last_activity) }) : t("Offline") }[slot.status];
     const said = slot.player_status && slot.status !== "goal" ? SLOT_STATUSES[slot.player_status] : null;
-    return h("div", { class: "stack tight" },
+    const parts = [
       h("span", { class: "status-line" }, h("span", { class: `dot ${kind}` }), label),
       slot.goal_at ? h("span", { class: "muted small" }, fmtDate(slot.goal_at)) : null,
-      said ? h("div", { class: "slot-said", title: fmtDate(slot.status_at) }, h("span", { class: `badge ${said[0]}` }, said[1]()),
-        slot.status_note ? h("span", { class: "small" }, ` ${slot.status_note}`) : null) : null);
+      said ? h("span", { class: "slot-said", title: fmtDate(slot.status_at) }, h("span", { class: `badge ${said[0]}` }, said[1]()),
+        slot.status_note ? h("span", { class: "small" }, ` ${slot.status_note}`) : null) : null];
+    if (slot.status === "goal" || !(slot.mine || manage)) return h("div", { class: "stack tight" }, parts);
+    return h("button", { class: "status-edit", type: "button", onclick: () => statusDialog(slot),
+      title: slot.mine ? t("Set your status") : t("Set the status of {slot}", { slot: slot.name }) },
+      h("span", { class: "stack tight" }, parts, slot.mine && !said ? h("span", { class: "status-prompt small" }, t("Set status")) : null),
+      icon("edit", 14));
   }
 
   // The player says how they are doing: everyone in the game sees it, and Discord hears when someone is stuck
@@ -309,7 +316,7 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
       placeholder: t("For example: need the Hookshot") });
     const save = h("button", { class: "btn primary", type: "button" }, t("Save"));
     const modal = openModal({
-      title: t("Your status in {slot}", { slot: slot.name }),
+      title: slot.mine ? t("Your status in {slot}", { slot: slot.name }) : t("Set the status of {slot}", { slot: slot.name }),
       body: h("div", { class: "stack" }, h("div", { class: "stack tight" }, radios), field(t("Note"), note)),
       actions: [h("button", { class: "btn", type: "button", onclick: () => modal.close() }, t("Cancel")), save],
     });
