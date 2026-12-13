@@ -18,6 +18,34 @@ export class ApiError extends Error {
 let onUnauthorized = () => {};
 export function setUnauthorizedHandler(fn) { onUnauthorized = fn; }
 
+// The build of the web UI this page runs, from the address its scripts came from (/v/<build>/js/api.js; main.ui_build).
+// Every API answer names the server's (X-UI-Build): when they differ, a new version of the manager was installed while
+// the page ran, or a browser brought the page back as it was, and the page reloads (app.js, watch.js).
+const PAGE_BUILD = /^\/v\/([^/]+)\//.exec(new URL(import.meta.url).pathname)?.[1] ?? null;
+let serverBuild = null;
+let onOutdated = () => {};
+export function setOutdatedHandler(fn) { onOutdated = fn; }
+// the build the server has, once it is not this page's
+export const newerBuild = () => serverBuild;
+
+function noteBuild(response) {
+  const build = response.headers.get("X-UI-Build");
+  if (!PAGE_BUILD || !build || build === PAGE_BUILD || build === serverBuild) return;
+  serverBuild = build;
+  onOutdated(build);
+}
+
+// Reloads the page for the server's build, once per tab and build: should the reload bring the same old page back
+// (a cache that keeps pages), the page stays rather than reloading again and again.
+export function reloadForBuild(build) {
+  try {
+    if (sessionStorage.getItem("apm-reloaded-for") === build) return false;
+    sessionStorage.setItem("apm-reloaded-for", build);
+  } catch { /* storage unavailable: reload anyway */ }
+  location.reload();
+  return true;
+}
+
 function describe(data, fallback) {
   const detail = data && data.detail;
   if (typeof detail === "string") return tServer(detail);
@@ -42,6 +70,7 @@ export async function api(method, path, body, { raw = false } = {}) {
   } catch {
     throw new ApiError(t("Cannot reach the server. Check your connection."), 0);
   }
+  noteBuild(response);
   if (raw && response.ok) return response;
   const type = response.headers.get("content-type") || "";
   const data = type.includes("json") ? await response.json().catch(() => null) : await response.text();

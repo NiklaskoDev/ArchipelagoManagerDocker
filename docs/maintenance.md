@@ -40,6 +40,13 @@ that off). To update, pull the newer image: on Unraid, *Docker → Check for upd
 saves stay, and games that were running start again. Custom APWorlds can stop loading on a new Archipelago version;
 *Custom AP Worlds* and the System page show which.
 
+**In the browsers:** pages that are open take the new version by themselves. Each one notices it with its next
+request to the server and reloads, at once if that loses nothing, otherwise (unsaved changes, an open dialog, text
+typed into a field) with the next page you open or when you come back to the tab; until then a note offers to reload.
+Spectator pages and stream overlays reload at once. The pages load their scripts and styles from addresses with the
+version in them, so no browser or cache in between, such as Cloudflare's (which keeps scripts in browsers for hours by
+default), can serve an old version; nothing needs purging after an update.
+
 **Where new images come from:** the `Archipelago update` workflow checks for a new release every day. When there is
 one, it opens a pull request that bumps `AP_VERSION` in the `Dockerfile` and starts CI for it, which tests the manager
 against the new release and smoke tests the image, on amd64 and on arm64. Merging the pull request publishes the new

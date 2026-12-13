@@ -10,6 +10,7 @@ import gzip
 import http.cookiejar
 import json
 import os
+import re
 import socket
 import sys
 import time
@@ -60,12 +61,18 @@ def step(message):
 ready = wait("the manager to be ready", lambda: (h := health()) and h.get("ready") and h, timeout=300)
 step(f"manager {ready['version']} is ready with Archipelago {ready['archipelago']}")
 
-# The image's web UI: scripts without comments, sent compressed (docker/build-assets.mjs, main.py WebUIFiles)
-with urllib.request.urlopen(urllib.request.Request(BASE + "/js/app.js", headers={"Accept-Encoding": "gzip"}), timeout=30) as r:
+# The image's web UI: scripts without comments, sent compressed (docker/build-assets.mjs, main.py WebUIFiles), from
+# the address of their build that the page names (main.py page_html), which browsers may keep for good
+with urllib.request.urlopen(BASE + "/", timeout=30) as r:
+    page = r.read().decode()
+app_js = re.search(r'src="(/v/[0-9a-f]+/js/app\.js)"', page)
+assert app_js, f"the page does not load app.js from its build: {page[:500]}"
+with urllib.request.urlopen(urllib.request.Request(BASE + app_js[1], headers={"Accept-Encoding": "gzip"}), timeout=30) as r:
     assert r.headers.get("Content-Encoding") == "gzip", f"app.js is not sent compressed: {dict(r.headers)}"
+    assert "immutable" in r.headers.get("Cache-Control", ""), f"app.js may not be kept: {dict(r.headers)}"
     script = gzip.decompress(r.read()).decode()
 assert not script.startswith("//") and "\n  " not in script, "app.js still has its comments and indentation"
-with urllib.request.urlopen(BASE + "/js/app.js", timeout=30) as r:  # and plain to a client that does not take gzip
+with urllib.request.urlopen(BASE + app_js[1], timeout=30) as r:  # and plain to a client that does not take gzip
     assert r.headers.get("Content-Encoding") is None and r.read().decode() == script
 step(f"web UI minified and compressed ({len(script) // 1024} KiB of app.js)")
 
