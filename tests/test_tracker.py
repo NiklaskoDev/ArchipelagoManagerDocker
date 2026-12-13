@@ -4,7 +4,7 @@ import time
 
 import pytest
 
-from helpers import APClient, make_game, save_now, wait_for, wait_state
+from helpers import APClient, make_game, player_yaml, run_job, save_now, upload_yaml, wait_for, wait_state
 
 pytestmark = pytest.mark.ap
 
@@ -106,6 +106,61 @@ def test_the_sphere_tracker(admin, make_user):
     assert sum(p["found"] for s in after["spheres"] for p in s["players"]) == 4
     # what the browser has already comes back as unchanged while the save is the same
     assert ann.get(url, params={"known": after["version"]}).json() == {"version": after["version"], "unchanged": True}
+    admin.post(f"/api/games/{gid}/stop")
+    admin.delete(f"/api/games/{gid}")
+
+
+def test_the_spoiler_search(admin, make_user):
+    """Where the items lie, searched by name: for the administrators alone, read from the multiworld itself."""
+    _ann_name, ann = make_user("ann")
+    _org_name, organizer = make_user("org", role="organizer")
+    # Spo starts with a Map Width; no spoiler log is needed
+    spo = upload_yaml(ann, f"spo-{time.time_ns()}", "name: Spo\ngame: ChecksFinder\nChecksFinder:\n  start_inventory:\n    Map Width: 1\n")
+    ler = upload_yaml(admin, f"ler-{time.time_ns()}", player_yaml("Ler", "APQuest"))
+    gid = run_job(admin, [r.json()["created"][0]["id"] for r in (spo, ler)], spoiler=0)["game_id"]
+    url = f"/api/games/{gid}/spoiler"
+
+    # not for the players, nor for organizers
+    assert ann.get(url, params={"q": "map"}).status_code == 403
+    assert organizer.get(url, params={"q": "map"}).status_code == 403
+    assert admin.get("/api/games/999999/spoiler").status_code == 404
+
+    # without a search, how many items there are and whose, but none of them
+    empty = admin.get(url).json()
+    assert empty["players"] == ["Ler", "Spo"] and empty["total"] == 0 and empty["items"] == []
+    assert empty["count"] >= 25  # at least ChecksFinder's 25 locations hold an item
+
+    # by name, every word of it, in any case; the starting inventory first, as sphere 0
+    widths = admin.get(url, params={"q": "WIDTH map"}).json()
+    assert widths["total"] == len(widths["items"]) > 1
+    start, *placed = widths["items"]
+    assert start == {"item": "Map Width", "receiver": "Spo", "location": None, "finder": None, "flags": 0, "sphere": 0, "found": True}
+    for c in placed:
+        assert c["item"] == "Map Width" and c["receiver"] == "Spo" and c["finder"] in ("Spo", "Ler") and c["location"]
+        assert c["found"] is False and (c["sphere"] is None or c["sphere"] >= 1)
+    assert [c["sphere"] or 99 for c in placed] == sorted(c["sphere"] or 99 for c in placed)
+    assert admin.get(url, params={"q": "no such item anywhere"}).json()["total"] == 0
+
+    # a player's items: all of them together are every placed item
+    every_item = []
+    for name in empty["players"]:
+        theirs = admin.get(url, params={"player": name}).json()
+        assert theirs["total"] == len(theirs["items"]) and {c["receiver"] for c in theirs["items"]} == {name}
+        every_item += theirs["items"]
+    assert len(every_item) == empty["count"] and sum(c["location"] is None for c in every_item) == 1
+    assert {c["location"] for c in every_item if c["finder"] == "Spo"} == {f"Tile {n}" for n in range(1, 26)}
+
+    # found, once checked and saved
+    admin.post(f"/api/games/{gid}/start")
+    port = wait_state(admin, gid, "running")["port"]
+    with APClient(port, "Spo", "ChecksFinder") as client:
+        checked = client.missing[:3]
+        client.check(3)
+    save_now(admin, gid)
+    found = [c for name in empty["players"] for c in admin.get(url, params={"player": name}).json()["items"]
+             if c["found"] and c["location"]]
+    assert sorted(c["location"] for c in found) == sorted(tile(location) for location in checked)
+    assert all(c["finder"] == "Spo" for c in found)
     admin.post(f"/api/games/{gid}/stop")
     admin.delete(f"/api/games/{gid}")
 

@@ -9,6 +9,7 @@ import { activitySection } from "../feed.js";
 import { awaySummary } from "../away.js";
 import { progressSection, playedText } from "../progresschart.js";
 import { sphereSection } from "../spheres.js";
+import { spoilerSection } from "../spoiler.js";
 import { every } from "../live.js";
 
 // what a backup was made for, and the kind of a game file, as the server names them
@@ -1212,7 +1213,8 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
 
   // -------------------------------------------------------------------------------------------------------------------
   // -------------------------------------------------------------------------------------------------------------------
-  // the page in four parts: playing the game, its players, its spheres, and running it
+  // the page in four parts: playing the game, its players, its spheres, and running it; and for the administrators
+  // where the items lie
   // -------------------------------------------------------------------------------------------------------------------
   const runs = manage || game.can_archive;
   const group = (title, ...sections) => h("div", { class: "section stack" }, h("h2", {}, title), ...sections);
@@ -1220,10 +1222,13 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
     play: h("div", {}, awayHost, infoHost, trackerHost, chatHost),
     players: h("div", {}, progressHost, slotsHost),
     spheres: h("div", {}),
+    spoiler: admin ? h("div", {}) : null,
     manage: runs ? h("div", {}) : null,
   };
   const spheres = sphereSection(id, { cleanup, shown: () => !panes.spheres.hidden });
   panes.spheres.append(spheres.node);
+  const spoiler = admin ? spoilerSection(id, { cleanup, shown: () => !panes.spoiler.hidden }) : null;
+  if (spoiler) panes.spoiler.append(spoiler.node);
   const consoleCard = manage ? consoleSection() : null;
   if (manage) {
     panes.manage.append(
@@ -1234,14 +1239,15 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
   } else if (runs) {  // a player who generated the game (and so may archive it) without running it
     panes.manage.append(group(t("Ending the game"), archiveHost));
   }
-  const tabs = [["play", t("Play")], ["players", t("Players")], ["spheres", t("Spheres")], runs ? ["manage", t("Manage")] : null]
-    .filter(Boolean);
+  const tabs = [["play", t("Play")], ["players", t("Players")], ["spheres", t("Spheres")], admin ? ["spoiler", t("Spoiler")] : null,
+    runs ? ["manage", t("Manage")] : null].filter(Boolean);
   const tabBar = h("div", { class: "tabs page-tabs", role: "tablist" });
   function showTab(next) {
     clear(tabBar).append(tabs.map(([key, label]) => h("button", { class: "tab", type: "button", role: "tab",
       "aria-selected": String(key === next), "aria-current": key === next ? "page" : undefined, onclick: () => showTab(key) }, label)));
     for (const [key, pane] of Object.entries(panes)) if (pane) pane.hidden = key !== next;
     if (next === "spheres") spheres.load();
+    if (next === "spoiler") spoiler.load();
     // in the address, so a reload or a link opens the same part (without a step in the browser's history)
     const [path] = location.hash.split("?");
     history.replaceState(null, "", next === "play" ? path : `${path}?tab=${next}`);

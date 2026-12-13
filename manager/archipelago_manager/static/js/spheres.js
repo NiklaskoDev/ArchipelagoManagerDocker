@@ -11,7 +11,8 @@ import { every } from "./live.js";
 
 const LEFT_SHOWN = 6;  // players named in a sphere's "left" line; the rest are counted
 
-const itemLabel = (name, flags) => h("span", { class: flags & 1 ? "slot-name" : "" }, name,
+// an item's name, in bold when it is progression, with a badge when it is a trap or useful (also spoiler.js)
+export const itemLabel = (name, flags) => h("span", { class: flags & 1 ? "slot-name" : "" }, name,
   flags & 4 ? [" ", badge(t("trap"), "bad")] : flags & 1 ? null : flags & 2 ? [" ", badge(t("useful"), "muted")] : null);
 
 // shown(): whether the tab is in view; the spheres are read only then (and when it comes into view: load())
