@@ -284,6 +284,7 @@
   "Download a backup": "Télécharger une sauvegarde",
   "Download all my files": "Télécharger tous mes fichiers",
   "Download multiworld data": "Télécharger les données du multiworld",
+  "Download {file} ({size})": "Télécharger {file} ({size})",
   "Drop the generator's .zip (or a .archipelago file) here, or click to choose": "Déposez ici le .zip du générateur (ou un fichier .archipelago), ou cliquez pour choisir",
   "Drop the ROM here, or click to choose it": "Déposez la ROM ici, ou cliquez pour la choisir",
   "Drop YAML files here to add them": "Déposez des fichiers YAML ici pour les ajouter",

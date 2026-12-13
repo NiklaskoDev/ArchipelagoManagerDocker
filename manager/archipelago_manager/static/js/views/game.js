@@ -276,6 +276,11 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
     return h("a", { class: "btn sm", href: `/api/games/${id}/files/${f.id}`, title: f.filename },
       icon("download", 14), shortName(f.filename), h("span", { class: "muted" }, fmtBytes(f.size)));
   }
+  // in the slots table just the icon, so the status and what the players say about it have the room
+  function fileIcon(f) {
+    const label = t("Download {file} ({size})", { file: f.filename, size: fmtBytes(f.size) });
+    return h("a", { class: "btn sm icon-only", href: `/api/games/${id}/files/${f.id}`, title: label, "aria-label": label }, icon("download", 14));
+  }
 
   // -------------------------------------------------------------------------------------------------------------------
   // slots
@@ -399,8 +404,8 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
           h("td", {}, s.game),
           h("td", {}, ownerCell(s)),
           h("td", {}, s.type === 1 ? progressBar(s.checked, s.locations, { compact: true, labelChars }) : h("span", { class: "muted" }, "—")),
-          h("td", {}, statusCell(s)),
-          manage ? h("td", {}, s.files.length ? h("div", { class: "stack tight" }, s.files.map(fileButton))
+          h("td", { class: "status-cell" }, statusCell(s)),
+          manage ? h("td", { class: "files-cell" }, s.files.length ? h("div", { class: "row tight" }, s.files.map(fileIcon))
             : h("span", { class: "muted" }, s.type === 1 ? t("no file") : "")) : null))))),
       !manage && game.claimable && !game.my_slots.length
         ? h("p", { class: "muted small", style: { marginTop: "8px" } }, t("Find your slot above and press “{button}” to get your files.", { button: t("This is mine") }),

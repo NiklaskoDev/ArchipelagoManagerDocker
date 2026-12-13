@@ -619,6 +619,14 @@ input.switch:disabled { opacity: .5; cursor: not-allowed; }
 .status-edit > svg { flex: none; margin-top: 3px; color: var(--muted); opacity: .6; }
 .status-edit:hover > svg, .status-edit:focus-visible > svg { opacity: 1; color: var(--accent); }
 .status-prompt { color: var(--accent); }
+/* the slots table: room for the notes beside the status; the files are only download icons (fileIcon) */
+@media (min-width: 861px) {
+  .table td.status-cell { min-width: 220px; }
+  .table td.status-cell .slot-said { max-width: 340px; }
+  .table td.files-cell { width: 1%; }
+  .table td.files-cell > .row { flex-wrap: nowrap; }
+}
+.row.tight { gap: 6px; }
 
 /* the spectator page and its overlay for streams (watch.js) */
 .watch-page .page-head { align-items: flex-start; }

@@ -284,6 +284,7 @@
   "Download a backup": "Een back-up downloaden",
   "Download all my files": "Al mijn bestanden downloaden",
   "Download multiworld data": "Multiworld-gegevens downloaden",
+  "Download {file} ({size})": "{file} downloaden ({size})",
   "Drop the generator's .zip (or a .archipelago file) here, or click to choose": "Sleep de .zip van de generator (of een .archipelago-bestand) hierheen, of klik om te kiezen",
   "Drop the ROM here, or click to choose it": "Sleep de ROM hierheen, of klik om hem te kiezen",
   "Drop YAML files here to add them": "Sleep YAML-bestanden hierheen om ze toe te voegen",
