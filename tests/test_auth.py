@@ -176,13 +176,34 @@ def test_settings_validation(plain_server):
 
 
 def test_security_headers_and_static_ui(plain_server):
+    import re
     c = plain_server.client()
     r = c.get("/")
     assert r.status_code == 200 and "Archipelago Manager" in r.text
     assert r.headers["x-frame-options"] == "DENY" and "default-src 'self'" in r.headers["content-security-policy"]
-    assert c.get("/api/health").headers["cache-control"] == "no-store"
+    health = c.get("/api/health")
+    assert health.headers["cache-control"] == "no-store"
     assert c.get("/js/app.js").status_code == 200
     assert c.get("/..%2f..%2fetc/passwd").status_code in (400, 404)
+
+    # The pages load their scripts and styles from addresses with the build in them, which browsers may keep for good:
+    # a new version is new addresses. The pages themselves are never kept, and API answers name the build.
+    build = health.headers["x-ui-build"]
+    assert r.headers["cache-control"] == "no-store"
+    assert f'src="/v/{build}/js/app.js"' in r.text and f'href="/v/{build}/style.css"' in r.text
+    assert 'href="favicon.svg"' in r.text  # not a script or style: as it was
+    script = c.get(f"/v/{build}/js/app.js")
+    assert script.status_code == 200 and script.text == c.get("/js/app.js").text
+    assert script.headers["cache-control"] == "public, max-age=31536000, immutable"
+    assert c.get(f"/v/{build}/style.css").headers["content-type"].startswith("text/css")
+    assert c.get("/v/0123456789abcdef/js/app.js").status_code == 404  # another build's: gone, so its page reloads
+    assert c.get(f"/v/{build}/js/missing.js").status_code == 404
+    assert c.get(f"/v/{build}/..%2f..%2fmain.py").status_code in (400, 404)
+    watch = c.get("/watch.html")
+    assert watch.headers["cache-control"] == "no-store" and f'src="/v/{build}/js/watch.js"' in watch.text
+    assert re.findall(r'(?:src|href)="(/v/[^"]+)"', watch.text) == [f"/v/{build}/style.css", f"/v/{build}/js/theme.js",
+                                                                      f"/v/{build}/js/watch.js"]
+    assert c.get("/api/auth/status").headers["x-ui-build"] == build
 
 
 def test_host_yaml_editor_requires_a_working_archipelago(plain_server):

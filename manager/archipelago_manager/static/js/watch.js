@@ -1,7 +1,7 @@
 // The spectator page (watch.html#<link>) and its overlay for streams (watch.html#<link>/overlay): a game as spectators
 // see it, without signing in (spectate.py on the server). It has no address, password or user names, only the slots.
 import { h, clear, fmtUntil } from "./util.js";
-import { get, ApiError } from "./api.js";
+import { get, ApiError, reloadForBuild, setOutdatedHandler } from "./api.js";
 import { stateBadge, badge, progressBar, progressLabelChars, banner } from "./components.js";
 import { progressSection, playedText, raceTime } from "./progresschart.js";
 import { activitySection } from "./feed.js";
@@ -173,3 +173,5 @@ if (!token) {
   const timer = setInterval(async () => { if (!document.hidden && !(await load())) clearInterval(timer); }, 5000);
 }
 window.addEventListener("hashchange", () => location.reload());
+// a new version of the manager (api.js): the page has nothing to lose, so it reloads (an overlay in OBS included)
+setOutdatedHandler(reloadForBuild);
