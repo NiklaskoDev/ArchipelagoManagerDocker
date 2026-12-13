@@ -108,15 +108,15 @@ def game_address(port: int | None) -> str | None:
     return f"{host}:{port}" if host and port else None
 
 
-def duration(seconds: float) -> str:
+def duration(seconds: float, language: str | None = None) -> str:
     """A playing time such as "2 d 5 h", "3 h 12 min" or "40 min"."""
     minutes = max(0, int(seconds // 60))
     days, hours, mins = minutes // 1440, minutes // 60 % 24, minutes % 60
     if days:
-        return tr("{d} d {h} h", d=days, h=hours)
+        return tr("{d} d {h} h", language=language, d=days, h=hours)
     if hours:
-        return tr("{h} h {m} min", h=hours, m=mins)
-    return tr("{m} min", m=mins)
+        return tr("{h} h {m} min", language=language, h=hours, m=mins)
+    return tr("{m} min", language=language, m=mins)
 
 
 def race_time(seconds: float) -> str:

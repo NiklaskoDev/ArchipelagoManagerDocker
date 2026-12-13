@@ -273,6 +273,48 @@ def server_pid(game_id: int, ap_server) -> int | None:
     return None
 
 
+class FakePushService:
+    """Stands in for a browser's push service (notify/push.py) and records what is posted to it.
+
+    `answers` holds the statuses to answer with first; after that every post gets 201, as a push service answers.
+    """
+
+    def __init__(self) -> None:
+        self.posts: list[dict] = []
+        self.answers: list[int] = []
+        self.lock = threading.Lock()
+        fake = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_POST(self):
+                body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+                with fake.lock:
+                    status = fake.answers.pop(0) if fake.answers else 201
+                    fake.posts.append({"path": self.path, "body": body, "status": status,
+                                       "headers": {k.lower(): v for k, v in self.headers.items()}})
+                self.send_response(status)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+
+            def log_message(self, *args):
+                pass
+
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.origin = f"http://127.0.0.1:{self.server.server_address[1]}"
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def endpoint(self, name: str) -> str:
+        return f"{self.origin}/push/{name}"
+
+    def taken(self) -> list[dict]:
+        with self.lock:
+            return [p for p in self.posts if p["status"] < 300]
+
+    def close(self) -> None:
+        self.server.shutdown()
+        self.server.server_close()
+
+
 class FakeWebhook:
     """Stands in for a Discord webhook and records what is posted to it.
 

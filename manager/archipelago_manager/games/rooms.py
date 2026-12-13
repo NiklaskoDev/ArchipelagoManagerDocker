@@ -23,6 +23,7 @@ from . import activity, backups, gamepaths, history, tls
 from ..archipelago import apbridge, versions
 from ..core import db, settings as app_settings
 from .. import notify
+from ..notify import push
 from ..core.config import CONFIG
 from .history import STATUS_GOAL
 
@@ -427,6 +428,11 @@ class RoomManager:
             if entry and entry["kind"] in ("join", "part") and room.proc is proc:
                 room.clients = max(0, room.clients + (1 if entry["kind"] == "join" else -1))
                 room.idle_since = time.time()
+            if entry and room.proc is proc:
+                try:
+                    push.note_activity(room.game_id, entry, line)
+                except Exception:  # noqa: BLE001 - a notification must never stop the log from being read
+                    log.exception("Following game %s for browser notifications failed", room.game_id)
 
     async def _wait_ready(self, room: Room, proc: asyncio.subprocess.Process) -> None:
         deadline = time.monotonic() + READY_TIMEOUT
@@ -457,6 +463,7 @@ class RoomManager:
             return
         room.exit_code = code
         room.clients = 0
+        push.server_stopped(room.game_id)
         db.execute("UPDATE games SET stopped_at = ? WHERE id = ?", (time.time(), room.game_id))
         self._append_log(room, f"--- server exited with code {code} ---")
         if room.want_stop or self.closing:
@@ -778,6 +785,7 @@ class RoomManager:
     def forget(self, game_id: int) -> None:
         self.rooms.pop(game_id, None)
         activity.forget(game_id)
+        push.forget_game(game_id)
         for key in [k for k in self._reading if k[1] == game_id]:
             del self._reading[key]
         self._progress.pop(game_id, None)
@@ -804,6 +812,11 @@ class RoomManager:
         notify.emit("game_online", notify.tr("{game} is online", game=game["name"]),
                     url=notify.link(f"/games/{room.game_id}"), fields=fields, color="success",
                     ping="game_online", ping_users=slot_owners(room.game_id), game_id=room.game_id)
+        push.send("game_online", slot_owners(room.game_id),
+                  lambda language: notify.tr("{game} is online", language=language, game=game["name"]),
+                  lambda language: notify.tr("Connect to {address}.", language=language, address=address) if address
+                  else notify.tr("Its page says how to connect.", language=language),
+                  path=f"/games/{room.game_id}", tag=f"online-{room.game_id}")
 
     def _announce_crash(self, room: Room, next_step: str) -> None:
         game = db.query_one("SELECT name FROM games WHERE id = ?", (room.game_id,))
@@ -878,7 +891,10 @@ class RoomManager:
         # location was checked since the last look; hints given for locations checked before are not news.
         found = sorted((h for h in state["hints"] if h[2] in state["checks"].get(h[1], ())
                         and h[2] not in checked_before.get(h[1], ())), key=lambda h: (h[1], h[2]))
-        if not found or not notify.wanted("hint_found", game_id):
+        discord = notify.wanted("hint_found", game_id)
+        # in the browser, players hear about their items found by others
+        browser = [h for h in found if h[0] != h[1]] if push.anyone() else []
+        if not found or not (discord or browser):
             return
         request = {"items": [[h[0], h[3]] for h in found], "locations": [[h[1], h[2]] for h in found]}
         try:
@@ -901,6 +917,9 @@ class RoomManager:
                              finder=finder, receiver=notify.md(receiver), item=notify.md(item_name),
                              location=notify.md(locations[finding, location]))
             lines.append(line + (f" ({notify.md(entrance)})" if entrance else ""))
+        self._push_found_hints(game_id, game_name, browser, players, items, locations)
+        if not discord:
+            return
         url = notify.link(f"/games/{game_id}")
         receivers = slot_owners(game_id, {h[0] for h in found})  # whoever the items are for
         if len(found) == 1:
@@ -919,6 +938,20 @@ class RoomManager:
         notify.emit("hint_found", notify.tr("{n} hinted items found in {game}", n=len(found), game=game_name),
                     text.strip(), url=url, color="success", ping="hint_found", ping_users=receivers,
                     game_id=game_id)
+
+    @staticmethod
+    def _push_found_hints(game_id: int, game_name: str, found: list, players: dict, items: dict,
+                          locations: dict) -> None:
+        """One browser notification per slot whose hinted items others found: to its player."""
+        by_slot: dict[int, list] = {}
+        for hint in found:
+            by_slot.setdefault(hint[0], []).append(hint)
+        for receiving, hints in by_slot.items():
+            owners = slot_owners(game_id, {receiving})
+            if owners:
+                _push_hints_found(game_id, game_name, owners, players.get(receiving, "?"),
+                                  [items[receiving, h[3]] for h in hints], players.get(hints[0][1], "?"),
+                                  locations[hints[0][1], hints[0][2]])
 
     def _announce_goals(self, game_id: int, game_name: str, done: set[int], known: set[int]) -> None:
         new = done - known
@@ -957,5 +990,20 @@ class RoomManager:
             notify.emit("player_goal", notify.tr("Everyone finished {game}!", game=game_name),
                         notify.tr("All {n} players reached their goal. Congratulations!", n=len(players)), url=url,
                         fields=fields, color="success", game_id=game_id)
+
+
+def _push_hints_found(game_id: int, game_name: str, owners: set[int], slot: str, names: list[str], finder: str,
+                      location: str) -> None:
+    """Tells a player in the browser that items hinted for their slot were found: who found one where, or which."""
+    push.send("hint_found", owners,
+              lambda language: notify.tr("Hinted item found: {item}", language=language, item=names[0])
+              if len(names) == 1 else notify.tr("{n} hinted items found for {slot}", language=language, n=len(names),
+                                                slot=slot),
+              lambda language: notify.tr("{finder} found it at {location} in {game}.", language=language,
+                                         finder=finder, location=location, game=game_name)
+              if len(names) == 1 else notify.tr("{items} in {game}.", language=language, items=", ".join(names),
+                                                game=game_name),
+              path=f"/games/{game_id}")
+
 
 ROOMS = RoomManager()

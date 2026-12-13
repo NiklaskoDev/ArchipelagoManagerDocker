@@ -15,7 +15,7 @@ from .config import CONFIG
 
 log = logging.getLogger(__name__)
 
-SCHEMA_VERSION = 23
+SCHEMA_VERSION = 24
 
 # Added in schema version 3
 _SIGNUPS = """
@@ -241,6 +241,25 @@ ALTER TABLE users ADD COLUMN invite_id INTEGER;
 """
 
 # Added in schema version 23
+_PUSH = """
+-- Browser notifications (notify/push.py): the browsers a user turned them on in, with what their push service needs to
+-- deliver a message, and the kinds of message the user does not want (push.KINDS)
+CREATE TABLE push_subscriptions (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    endpoint     TEXT NOT NULL UNIQUE,
+    p256dh       TEXT NOT NULL,
+    auth         TEXT NOT NULL,
+    language     TEXT NOT NULL DEFAULT 'en',
+    device       TEXT NOT NULL DEFAULT '',
+    created_at   REAL NOT NULL,
+    last_sent_at REAL,
+    last_error   TEXT
+);
+CREATE INDEX push_subscriptions_user ON push_subscriptions(user_id);
+ALTER TABLE users ADD COLUMN push_off TEXT NOT NULL DEFAULT '[]';
+"""
+
 _FRIENDS = """
 -- Friends (accounts/friends.py): a request from user_id to friend_id, a friendship once accepted. One row for each pair
 -- of people, whichever of them asked.
@@ -404,7 +423,7 @@ CREATE TABLE job_players (
 );
 CREATE INDEX job_players_job ON job_players(job_id);
 """ + _SIGNUPS + _SOURCES + "ALTER TABLE apworld_sources ADD COLUMN latest_asset TEXT; " + \
-    "ALTER TABLE signups ADD COLUMN test_job_id INTEGER;" + _PROGRESS + _AUDIT + _VISITS + _AP_VERSIONS + _API_TOKENS + _SPECTATE_REMINDERS + _MYSTERY + _PRESETS + _SLOTS + _DISCORD_AVATAR + _INVITES + _FRIENDS
+    "ALTER TABLE signups ADD COLUMN test_job_id INTEGER;" + _PROGRESS + _AUDIT + _VISITS + _AP_VERSIONS + _API_TOKENS + _SPECTATE_REMINDERS + _MYSTERY + _PRESETS + _SLOTS + _DISCORD_AVATAR + _INVITES + _FRIENDS + _PUSH
 
 
 # Upgrades for databases created by older versions: MIGRATIONS[n] turns schema n - 1 into schema n. New databases get
@@ -464,6 +483,7 @@ MIGRATIONS: dict[int, str] = {
     21: _DISCORD_AVATAR,
     22: _INVITES,
     23: _FRIENDS,
+    24: _PUSH,
 }
 
 

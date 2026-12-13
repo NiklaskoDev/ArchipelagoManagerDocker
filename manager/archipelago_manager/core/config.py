@@ -70,6 +70,11 @@ class Config:
     # Certificate and key for encrypted game connections (tls.py), until an admin sets others in the web UI
     tls_cert: str
     tls_key: str
+    # The push services browser notifications may go to (notify/push.py): a domain allows https addresses on it and
+    # below it, an entry with a scheme ("http://127.0.0.1" in tests) addresses on that host with any port
+    push_services: tuple[str, ...]
+    # How long the items a player gets while not playing are gathered before a browser notification tells them (push.py)
+    push_item_seconds: int
 
     # --- derived paths -------------------------------------------------------------------------------------------
     @property
@@ -137,6 +142,10 @@ def load_config() -> Config:
         reminder_day_seconds=max(1, _int("REMINDER_DAY_SECONDS", 86400)),
         tls_cert=os.environ.get("TLS_CERT", "").strip(),
         tls_key=os.environ.get("TLS_KEY", "").strip(),
+        push_services=tuple(entry.strip().lower().rstrip("/") for entry in os.environ.get(
+            "PUSH_SERVICES", "fcm.googleapis.com,android.googleapis.com,push.services.mozilla.com,push.apple.com,"
+                             "notify.windows.com").split(",") if entry.strip()),
+        push_item_seconds=max(1, _int("PUSH_ITEM_SECONDS", 60)),
     )
 
 

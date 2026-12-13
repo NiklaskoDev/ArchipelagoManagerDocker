@@ -20,7 +20,8 @@ Back up the whole folder. Game saves are written every minute and when a server 
 (`docker stop`, allow 30 s) saves everything. Without stopping anything, *Admin → Settings → Backup of everything*
 downloads the folder as one zip, with a consistent copy of the database (`tmp/`, the generated templates and the
 further Archipelago versions are left out: after a restore, *Install again* brings a version back). To restore it, stop the container, put the zip's contents into an empty data folder, and start the container.
-The zip holds the password hashes, the Discord client secret and the webhook addresses: keep it as safe as the folder
+The zip holds the password hashes, the Discord client secret, the webhook addresses and the key that signs browser
+notifications: keep it as safe as the folder
 itself. The copies under `games/<id>/backups/` protect against mistakes inside
 the manager (a reset, a restore); they live in the same folder, so they are no replacement for backing it up.
 

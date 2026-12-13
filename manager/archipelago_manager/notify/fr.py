@@ -1,4 +1,4 @@
-"""The Discord notifications in French: English text → French text, for notify.tr().
+"""The notifications (Discord and browser) in French: English text → French text, for notify.tr().
 
 The {placeholders} must stay the same (a test checks that). Markdown and Discord timestamps come in through them.
 """
@@ -129,4 +129,35 @@ MESSAGES = {
     "Apply.":
         "Ce serveur utilise {installed}. Mettez à jour l'image du conteneur pour l'obtenir : sur Unraid, Docker → "
         "Check for updates → Apply.",
+
+    # browser notifications (push.py): plain text, no Markdown
+    "Notifications work": "Les notifications fonctionnent",
+    "This is how news about your games will reach this device.":
+        "Voici comment les nouvelles de vos parties arriveront sur cet appareil.",
+    "A new item for {slot}": "Un nouvel objet pour {slot}",
+    "{n} new items for {slot}": "{n} nouveaux objets pour {slot}",
+    "{item} from {finder}": "{item} de {finder}",
+    "and {n} more": "et {n} de plus",
+    "Connect to {address}.": "Connectez-vous à {address}.",
+    "Its page says how to connect.": "Sa page indique comment se connecter.",
+    "{n} hinted items found for {slot}": "{n} objets indiqués trouvés pour {slot}",
+    "{finder} found it at {location} in {game}.": "{finder} l'a trouvé à {location} dans {game}.",
+    "{items} in {game}.": "{items} dans {game}.",
+    "{player} waits for an item from your world": "{player} attend un objet de votre monde",
+    "{player} waits for {n} items from your world": "{player} attend {n} objets de votre monde",
+    "In {game}: {items}": "Dans {game} : {items}",
+    "{item} at {location}": "{item} à {location}",
+    "{owner} hands {player} over to you": "{owner} vous confie {player}",
+    "In {game}: take over the slot ({world}) on its page, with everything found so far.":
+        "Dans {game} : reprenez le slot ({world}) sur sa page, avec tout ce qui a été trouvé jusqu'ici.",
+    "You have not played {player} in {game} for {time}, and the others play on.":
+        "Vous n'avez pas joué {player} dans {game} depuis {time}, et les autres continuent.",
+    "Others wait for a hinted item in your world.": "D'autres attendent un objet indiqué dans votre monde.",
+    "Others wait for {n} hinted items in your world.": "D'autres attendent {n} objets indiqués dans votre monde.",
+    "It starts in {time}.": "Elle commence dans {time}.",
+    "The server is open: connect to {address}.": "Le serveur est ouvert : connectez-vous à {address}.",
+    "Your files and how to connect are on its page.": "Vos fichiers et comment se connecter sont sur sa page.",
+    "Enter your YAML within {time}.": "Envoyez votre YAML d'ici {time}.",
+    "They close in {time}, and you have not entered yet.":
+        "Elles ferment dans {time}, et vous ne vous êtes pas encore inscrit.",
 }

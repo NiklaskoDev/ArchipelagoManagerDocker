@@ -207,7 +207,7 @@ details.card[open] > summary { margin-bottom: 14px; }
 textarea.input { font-family: var(--mono); font-size: .88rem; line-height: 1.45; resize: vertical; tab-size: 2; }
 textarea.editor { min-height: 62vh; white-space: pre; overflow: auto; }
 .check { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
-.check input { margin-top: 4px; accent-color: var(--accent); width: 16px; height: 16px; }
+.check input { flex: none; margin-top: 4px; accent-color: var(--accent); width: 16px; height: 16px; }
 /* a disabled button whose reason shows on hover: the wrapper takes the hover, as a disabled button gives no title */
 .disabled-hint { display: inline-flex; cursor: not-allowed; }
 .disabled-hint > .btn { pointer-events: none; }
@@ -608,6 +608,10 @@ input.switch:disabled { opacity: .5; cursor: not-allowed; }
 .away-list { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 6px; }
 .away-items { margin: 4px 0 0; padding-left: 1.2em; }
 .slot-said { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; max-width: 260px; }
+/* browser notifications (notifications.js) */
+.notify-here { padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; }
+.notify-device + .notify-device { padding-top: 8px; border-top: 1px solid var(--border); }
+.notify-error { color: var(--bad); }
 /* the status column of the slots table, where players set their own status (statusCell) */
 .status-edit { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; width: calc(100% + 16px); margin: -5px -8px;
   padding: 4px 7px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }

@@ -37,6 +37,9 @@ players log in to keep their YAMLs, see their games and download their patch fil
 - **Posts to Discord.** A webhook message when a game goes online or crashes, a player reaches their goal or says they
   are stuck, a slot is handed over, a hinted item is found, a game is generated, sign-ups open or close, a custom game waits for approval, or a
   new Archipelago version is out. A game can post to a channel of its own, and players can ask to be mentioned.
+- **Notifications on your phone.** The web UI installs like an app, and each player can turn on browser notifications
+  for what concerns them: items found for them while they are away, a hinted item found, someone waiting for an item in
+  their world, a reminder, a slot offered to them, a game that is ready or online, sign-ups. Needs HTTPS.
 - **Keeps custom games.** `.apworld` files are stored. If a YAML or a seed needs a game the server does not have, the
   UI says so and offers to add it. Regular users can *submit* an APWorld; an admin approves it.
 - **Runs every game on the Archipelago version it needs.** Besides the version in the image, admins can install

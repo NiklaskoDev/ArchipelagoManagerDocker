@@ -123,6 +123,10 @@ class Server:
             "PUBLIC_HOST": "play.example.test",
             "PYTHONPATH": str(MANAGER_DIR),
             "UPDATE_CHECK": "false",  # no calls to GitHub from tests; test_updates turns it on against a fake
+            # browser notifications go to fake push services on this machine (helpers.FakePushService), and the items a
+            # player gets while not playing are told after a second
+            "PUSH_SERVICES": "http://127.0.0.1",
+            "PUSH_ITEM_SECONDS": "1",
         })
         env.pop("XDG_DATA_HOME", None)
         env.update(self.extra_env)

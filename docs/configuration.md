@@ -19,6 +19,8 @@ Everything is optional except the volume. Set these as environment variables (Un
 | `TZ` | *(empty)* | Time zone for logs. |
 | `AP_SOURCE_URL` | GitHub | Where further Archipelago versions are downloaded from; `{version}` stands for the release number. Default `https://github.com/ArchipelagoMW/Archipelago/archive/refs/tags/{version}.tar.gz`. |
 | `TLS_CERT` / `TLS_KEY` | *(empty)* | Certificate and key for [encrypted game connections](#encrypted-game-connections), as paths inside the container. Also editable in the UI. |
+| `PUSH_SERVICES` | the big browsers' | Push services [browser notifications](#browser-notifications) may be sent to, comma-separated: a host name stands for itself and every name under it. Default `fcm.googleapis.com, android.googleapis.com, push.services.mozilla.com, push.apple.com, notify.windows.com`. |
+| `PUSH_ITEM_SECONDS` | `60` | How long the manager gathers items found for a player who is not playing before it tells them; while more keep coming, it tells them at most every ten times as long. |
 | `UPDATE_CHECK` | `true` | Ask GitHub for new releases of Archipelago and of custom games added from GitHub, and show them to admins. `false` stops all requests the manager makes to GitHub on its own. |
 
 ## Reaching your games
@@ -69,3 +71,18 @@ and the game page marks the address *encrypted*. A client that cannot find out b
   connections do not start, and say why, rather than starting unencrypted. Running ones keep the certificate they have.
 - The files need to be readable by the user the manager runs as (`PUID`). Some proxies keep the key readable for root
   only; then copy the two files into the data folder (`/config/tls/`) after each renewal instead.
+
+## Browser notifications
+
+Players turn [browser notifications](players.md#browser-notifications) on for themselves, in the user menu; there is
+nothing to set up. Two things make them work:
+
+- **HTTPS:** browsers allow notifications only on secure pages, so players need the web UI behind a reverse proxy with
+  HTTPS (see [Reaching your games](#reaching-your-games)); `http://localhost` counts as secure too, for trying it out.
+  Set *Address of this web UI* to the `https://` address: the manager names it to the push services as the sender.
+- **Outbound HTTPS** from the container to the browsers' push services (`fcm.googleapis.com` for Chrome, Edge and
+  Android, `updates.push.services.mozilla.com` for Firefox, `*.push.apple.com` for Safari, `*.notify.windows.com` for
+  older Edge). It sends to no other address; `PUSH_SERVICES` lists the allowed ones.
+
+The manager signs its messages with a key of its own (VAPID), made on first use and kept in the database. A restored
+backup keeps it; with a new database, players turn notifications on again in each browser.

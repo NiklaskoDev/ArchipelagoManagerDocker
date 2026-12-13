@@ -20,6 +20,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.staticfiles import NotModifiedResponse
 
 from . import __version__, notify
+from .notify import push
 from .archipelago import apbridge, sources, updates, versions
 from .core import audit, db
 from .games import reminders, schedule
@@ -29,7 +30,7 @@ from .generation.jobs import GENERATION
 from .games.rooms import ROOMS
 from .games.textclient import TEXT_CLIENTS
 from .routes import admin, apworlds, auth, configs, friends, games, jobs, roms
-from .routes import presets as preset_routes, tokens, versions as version_routes
+from .routes import presets as preset_routes, push as push_routes, tokens, versions as version_routes
 from .routes import signups as signup_routes
 from .routes import sources as source_routes
 from .core.security import CSRF_HEADER, CSRF_VALUE, SAFE_METHODS, bearer_token, token_for_request, user_for_request
@@ -37,6 +38,8 @@ from .core.security import CSRF_HEADER, CSRF_VALUE, SAFE_METHODS, bearer_token, 
 log = logging.getLogger("archipelago_manager")
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
+# Python knows it only from 3.13 on; browsers read the web app manifest (static/manifest.webmanifest) by it
+mimetypes.add_type("application/manifest+json", ".webmanifest")
 
 # Images may also come from Discord's image server: the pictures of linked Discord accounts (discord_auth.avatar_url)
 CONTENT_SECURITY_POLICY = ("default-src 'self'; img-src 'self' data: https://cdn.discordapp.com; "
@@ -85,6 +88,7 @@ async def lifespan(_app: FastAPI):
     auth.prepare_setup()
     ROOMS.reset()
     notify.start()
+    push.start()
     await GENERATION.start()
     tasks = [asyncio.create_task(init_archipelago()), asyncio.create_task(ROOMS.watch_progress()),
              asyncio.create_task(ROOMS.watch_idle()), asyncio.create_task(ROOMS.watch_certificate()),
@@ -102,6 +106,7 @@ async def lifespan(_app: FastAPI):
     await TEXT_CLIENTS.shutdown()
     await ROOMS.shutdown()
     notify.stop()
+    push.stop()
 
 
 class BodyLimit:
@@ -290,7 +295,7 @@ def health() -> dict:
 
 
 for module in (auth, configs, apworlds, source_routes, games, jobs, signup_routes, admin, roms, version_routes, tokens,
-               preset_routes, friends):
+               preset_routes, friends, push_routes):
     app.include_router(module.router)
 
 def accepts_gzip(accept_encoding: str) -> bool:
