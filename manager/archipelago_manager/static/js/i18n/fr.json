@@ -614,6 +614,8 @@
   "Spheres": "Sphères",
   "Filter by player, item or location…": "Filtrer par joueur, objet ou emplacement…",
   "Filter the spheres": "Filtrer les sphères",
+  "Expand all": "Tout déplier",
+  "Collapse all": "Tout replier",
   "Every location found so far, by its logical sphere: sphere 1 can be reached from the start, sphere 2 with the items found in sphere 1, and so on. Locations whose item cannot be sent are left out, so the numbers can differ from the playthrough in the spoiler log.": "Chaque emplacement trouvé jusqu'ici, selon sa sphère logique : la sphère 1 est accessible dès le départ, la sphère 2 avec les objets trouvés dans la sphère 1, et ainsi de suite. Les emplacements dont l'objet ne peut pas être envoyé sont omis, les numéros peuvent donc différer du playthrough du spoiler log.",
   "This multiworld has no sphere data: the Archipelago version that generated it did not record spheres yet.": "Ce multiworld n'a pas de données de sphères : la version d'Archipelago qui l'a généré ne les enregistrait pas encore.",
   "Furthest find in sphere {n} of {total}": "Trouvaille la plus lointaine dans la sphère {n} sur {total}",

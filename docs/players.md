@@ -117,8 +117,9 @@ What players do in the web UI: their YAMLs, their games and slots, the tracker, 
     Archipelago's own sphere tracker does: sphere 1 can be reached from the start, sphere 2 with the items found in
     sphere 1, and so on, so the spheres show how far the multiworld has come and where it waits. Each sphere shows how
     many of its locations are found, whose are still open and how many (only how many, not which), and opens to its
-    finds: who found what for whom, and where. The spheres that are partly found are open at first; the filter finds
-    a player, an item or a location in all of them. Locations whose item cannot be sent are left out, so the numbers
+    finds: who found what for whom, and where. The spheres that are partly found are open at first; *Collapse all*
+    closes every sphere, so that in a big game you can open just the ones you want, and *Expand all* opens them all.
+    The filter finds a player, an item or a location in all of them, and opens each sphere it finds something in. Locations whose item cannot be sent are left out, so the numbers
     can differ from the playthrough in the spoiler log. A multiworld from an Archipelago version that did not record
     spheres yet has none to show. Like *Activity*, it is for everyone who sees the game.
 13. **Archive:** *Games → Archive* lists the games you were in that are over, *Finished* (every player reached their

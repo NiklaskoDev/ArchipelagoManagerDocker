@@ -2,6 +2,7 @@
 // lists them (ap_helper.cmd_spheres). Sphere 1 can be reached from the start, each next one with the items of the ones
 // before, so the spheres show how far the multiworld has come and where it waits. Per sphere: how much of it is found,
 // whose locations are still open, and the finds themselves, a table that is only built when its sphere is opened.
+// Expand all and Collapse all open or close every sphere shown, so that in a big game one can pick out a few.
 import { h, clear } from "./util.js";
 import { get } from "./api.js";
 import { badge, banner, progressBar, progressLabelChars } from "./components.js";
@@ -17,16 +18,51 @@ const itemLabel = (name, flags) => h("span", { class: flags & 1 ? "slot-name" : 
 export function sphereSection(gameId, { cleanup, shown }) {
   let data = null, version = "", error = null, filter = "";
   let opened = null;  // the spheres open: at first the ones partly found, then as the viewer leaves them
+  // While a filter is set, every sphere with a match is open (null), until the viewer opens or closes one, or all; the
+  // spheres open without a filter stay as they were for when it is cleared.
+  let openedFiltered = null;
+  let onPage = [];  // the numbers of the spheres on the page
   const summary = h("p", { class: "muted" });
   const listHost = h("div");
   const search = h("input", { class: "input", type: "search", placeholder: t("Filter by player, item or location…"),
     "aria-label": t("Filter the spheres") });
-  search.addEventListener("input", () => { filter = search.value.trim().toLowerCase(); draw(); });
+  search.addEventListener("input", () => { filter = search.value.trim().toLowerCase(); openedFiltered = null; draw(); });
+  const expandAll = h("button", { class: "btn sm", type: "button", onclick: () => openAll(true) }, t("Expand all"));
+  const collapseAll = h("button", { class: "btn sm", type: "button", onclick: () => openAll(false) }, t("Collapse all"));
+  const allButtons = h("div", { class: "row", hidden: true }, expandAll, collapseAll);
   const node = h("div", { class: "section" }, h("div", { class: "card stack" },
     h("div", { class: "card-head" }, h("h2", {}, t("Spheres")), summary),
     h("p", { class: "muted small" }, t("Every location found so far, by its logical sphere: sphere 1 can be reached from the start, sphere 2 with the items found in sphere 1, and so on. Locations whose item cannot be sent are left out, so the numbers can differ from the playthrough in the spoiler log.")),
-    h("div", { style: { maxWidth: "360px" } }, search),
+    h("div", { class: "row" }, h("div", { style: { flex: "0 1 360px", minWidth: "0" } }, search), allButtons),
     listHost));
+
+  function openAll(open) {
+    if (filter) openedFiltered = open ? null : new Set();
+    else opened = new Set(open ? data.spheres.map((_, i) => i + 1) : []);
+    draw();
+  }
+  // a sphere the viewer opened or closed
+  function remember(number, open) {
+    if (filter) {
+      if (!openedFiltered) {
+        if (open) return;  // every sphere shown is open already
+        openedFiltered = new Set(onPage);
+      }
+      if (open) openedFiltered.add(number);
+      else openedFiltered.delete(number);
+    } else if (open) {
+      opened.add(number);
+    } else {
+      opened.delete(number);
+    }
+  }
+  // each button only when it changes something
+  function drawButtons() {
+    const groups = [...listHost.querySelectorAll(".sphere-group")];
+    allButtons.hidden = !groups.length;
+    expandAll.disabled = groups.every((g) => g.open);
+    collapseAll.disabled = !groups.some((g) => g.open);
+  }
 
   async function load() {
     if (!shown()) return;
@@ -47,6 +83,8 @@ export function sphereSection(gameId, { cleanup, shown }) {
 
   function draw() {
     clear(summary);
+    onPage = [];
+    allButtons.hidden = true;
     if (error && !data) {
       clear(listHost).append(banner("error", error));
       return;
@@ -92,7 +130,7 @@ export function sphereSection(gameId, { cleanup, shown }) {
             h("td", {}, c.location))))))
           : h("p", { class: "muted small sphere-empty" }, t("Nothing found in this sphere yet.")));
       };
-      const open = Boolean(filter) || opened.has(s.number);
+      const open = filter ? !openedFiltered || openedFiltered.has(s.number) : opened.has(s.number);
       const group = h("details", { class: "sphere-group", open },
         h("summary", {},
           h("span", { class: "sphere-name" }, t("Sphere {n}", { n: s.number })),
@@ -102,14 +140,15 @@ export function sphereSection(gameId, { cleanup, shown }) {
       if (open) fill();
       group.addEventListener("toggle", () => {
         if (group.open) fill();
-        if (filter) return;  // a filter opens every sphere it finds something in; the viewer's choice stays as it was
-        if (group.open) opened.add(s.number);
-        else opened.delete(s.number);
+        remember(s.number, group.open);
+        drawButtons();
       });
+      onPage.push(s.number);
       return group;
     }).filter(Boolean);
     clear(listHost).append(groups.length ? h("div", { class: "card flush sphere-groups" }, groups)
       : h("p", { class: "muted" }, t("No find matches the filter.")));
+    drawButtons();
   }
   draw();
 
