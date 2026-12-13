@@ -1,5 +1,6 @@
 import { h, clear, icon, toast, openModal, action, confirmDialog, fmtDate, setText } from "./util.js";
-import { api, state, refreshStatus, setUnauthorizedHandler, isAdmin, canGenerate, post, put, ApiError } from "./api.js";
+import { api, state, refreshStatus, setUnauthorizedHandler, isAdmin, canGenerate, post, put, get, ApiError, newerBuild,
+  reloadForBuild, setOutdatedHandler } from "./api.js";
 import { banner, loading, field, checkbox } from "./components.js";
 import { t, plural, lang, locale, LANGUAGES, setLanguage, live } from "./i18n.js";
 import { liveControl } from "./live.js";
@@ -63,6 +64,7 @@ async function route() {
       return;
     }
   }
+  if (newerBuild() && reloadForBuild(newerBuild())) return;  // the next page comes with the new version
   if (linkInAddress()) {  // an invite or reset link pasted while the app is open
     runCleanups();
     renderLinkPage(linkInAddress());
@@ -112,6 +114,13 @@ async function route() {
     });
   } catch (err) {
     if (token !== navToken) return;
+    if (!(err instanceof ApiError)) {
+      // A part of the app that is not there (any more): the server has another version now (main.BuildFiles), whose
+      // pages this one cannot load, so it reloads for it
+      await get("/api/auth/status").catch(() => {});
+      if (newerBuild() && reloadForBuild(newerBuild())) return;
+      if (token !== navToken) return;
+    }
     if (!(err instanceof ApiError)) console.error(err);  // API errors are shown on the page; this is for real bugs
     clear(view).append(banner("error", icon("alert", 18), h("div", {}, h("strong", {}, t("Something went wrong.")), " ", err.text ?? err.message ?? String(err)),
       h("button", { class: "btn sm", type: "button", onclick: route }, t("Retry"))));
@@ -759,6 +768,31 @@ export async function boot() {
   await route();
 }
 
+// ---------------------------------------------------------------------------------------------------------------------
+// a new version of the manager, while this page runs an older one (api.js)
+// ---------------------------------------------------------------------------------------------------------------------
+// The page reloads as soon as that loses nothing: no unsaved changes, no dialog open, nothing typed into a field.
+// Until then a note offers to reload, and the next page the viewer opens, or coming back to the tab, does it.
+function busy() {
+  if (dirtyCheck?.() || document.querySelector(".overlay")) return true;
+  const focused = document.activeElement;
+  return Boolean(focused?.matches?.("textarea, input:not([type=checkbox]):not([type=radio]):not([type=button])") && focused.value);
+}
+
+let updateNote = null;
+function newVersion(build) {
+  if (!document.hidden && !busy() && reloadForBuild(build)) return;
+  if (updateNote) return;
+  updateNote = h("div", { class: "update-note", role: "status" },
+    h("span", {}, t("A new version of the manager is installed.")),
+    h("button", { class: "btn sm primary", type: "button", onclick: () => location.reload() }, icon("restart", 14), t("Reload")));
+  document.body.append(updateNote);
+}
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && newerBuild() && !busy()) reloadForBuild(newerBuild());
+});
+
+setOutdatedHandler(newVersion);
 setUnauthorizedHandler(() => { state.user = null; boot(); });
 window.addEventListener("hashchange", route);
 registerServiceWorker();

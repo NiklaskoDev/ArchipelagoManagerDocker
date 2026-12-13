@@ -578,6 +578,35 @@ def test_the_chosen_light_theme_has_the_light_colors_of_the_system():
     assert colors(system) and colors(chosen) == colors(system)
 
 
+def test_pages_load_scripts_and_styles_of_their_build(tmp_path, monkeypatch):
+    """The pages name the build of the scripts and styles they load (main.page_html), and the build changes with any
+    file of the web UI, so that a new version comes from addresses no browser or cache has kept."""
+    import os
+    from archipelago_manager import main
+    page = ('<link rel="icon" href="favicon.svg"><link rel="stylesheet" href="style.css"><script src="js/theme.js"></script>'
+            '<script type="module" src="js/app.js"></script><a href="#/games">x</a><a href="/api/x.js">y</a>'
+            '<script src="https://cdn.example/x.js"></script><img src="data:x.js">')
+    assert main.page_html(page, "b1") == (
+        '<link rel="icon" href="favicon.svg"><link rel="stylesheet" href="/v/b1/style.css"><script src="/v/b1/js/theme.js">'
+        '</script><script type="module" src="/v/b1/js/app.js"></script><a href="#/games">x</a><a href="/api/x.js">y</a>'
+        '<script src="https://cdn.example/x.js"></script><img src="data:x.js">')
+
+    (tmp_path / "js").mkdir()
+    (tmp_path / "js" / "app.js").write_text("export const a = 1;")
+    (tmp_path / "index.html").write_text("<!doctype html>")
+    monkeypatch.setattr(main, "STATIC_DIR", tmp_path)
+    monkeypatch.setattr(main, "_ui_build", ["", 0.0])
+    monkeypatch.setattr(main, "UI_BUILD_SECONDS", 0.0)
+    first = main.ui_build()
+    assert len(first) == 16 and main.ui_build() == first  # the same files: the same build
+    (tmp_path / "js" / "app.js").write_text("export const a = 2;")
+    os.utime(tmp_path / "js" / "app.js", ns=(1, 1))
+    second = main.ui_build()
+    assert second != first
+    (tmp_path / "js" / "new.js").write_text("")
+    assert main.ui_build() not in (first, second)
+
+
 def test_the_web_ui_is_sent_compressed_to_browsers_that_take_it(tmp_path):
     # The image has a gzip copy next to each of the web UI's text files (docker/build-assets.mjs)
     import gzip

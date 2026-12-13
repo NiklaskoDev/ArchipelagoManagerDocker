@@ -37,6 +37,9 @@ by your players:
   `https://` address. Signing in there marks the cookie secure (sent over https only), behind the proxy or tunnel too;
   signing in on the local network's plain `http://` address works as well, with a cookie that is not, because a browser
   drops a secure cookie that comes over http.
+  A caching proxy or CDN (Cloudflare, a tunnel) needs no rules of its own: pages are never kept, and scripts and styles
+  come from addresses that change with every version, so they may be kept for good
+  ([Updating](maintenance.md#updating)).
 - **Host networking:** works too and avoids publishing ports. Then set `PORT` to a free port for the web UI.
 
 ## Encrypted game connections

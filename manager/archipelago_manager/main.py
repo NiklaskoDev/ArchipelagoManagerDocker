@@ -2,18 +2,21 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import logging
 import mimetypes
 import os
+import re
 import stat
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, Request
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.datastructures import Headers
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.staticfiles import NotModifiedResponse
 
 from . import __version__, notify
@@ -235,6 +238,7 @@ def _secure(request: Request, response: Response) -> None:
     response.headers["Content-Security-Policy"] = CONTENT_SECURITY_POLICY
     if request.url.path.startswith("/api/"):
         response.headers["Cache-Control"] = "no-store"
+        response.headers["X-UI-Build"] = ui_build()  # a page running another one reloads (api.js)
     elif "cache-control" not in response.headers:
         response.headers["Cache-Control"] = "no-cache"
 
@@ -307,11 +311,54 @@ def accepts_gzip(accept_encoding: str) -> bool:
     return weights.get("gzip", weights.get("*", 0.0)) > 0
 
 
+# The web UI's build: a name for its files as they are, worked out again at most every few seconds
+UI_BUILD_SECONDS = 2.0
+_ui_build: list = ["", 0.0]  # the name, and when it was worked out (time.monotonic)
+
+
+def ui_build() -> str:
+    """A name for the web UI's files as they are now, which changes whenever one of them does (a new image, an edit).
+
+    The pages load their scripts and styles from /v/<it>/…, so that a new version comes from addresses no cache has
+    seen: a browser keeps what it has for an address as long as it is told, and caches in between may tell it longer
+    than the server does (Cloudflare's Browser Cache TTL turns "no-cache" into four hours). API answers carry it too
+    (X-UI-Build), so that a page still running an older version finds out and reloads (api.js)."""
+    now = time.monotonic()
+    if not _ui_build[0] or now - _ui_build[1] > UI_BUILD_SECONDS:
+        digest = hashlib.sha256()
+        for path in sorted(STATIC_DIR.rglob("*")):
+            try:
+                info = path.stat()
+            except OSError:  # gone while being looked at (a file replaced): the next look takes the new one
+                continue
+            if stat.S_ISREG(info.st_mode):
+                digest.update(f"{path.relative_to(STATIC_DIR).as_posix()}\0{info.st_size}\0{info.st_mtime_ns}\n".encode())
+        _ui_build[:] = [digest.hexdigest()[:16], now]
+    return _ui_build[0]
+
+
+# A page's own scripts and styles: src="js/app.js", href="style.css" (not an address of its own, nor a fragment)
+_PAGE_ASSET = re.compile(r'\b(src|href)="(?![a-z][a-z0-9+.-]*:|/|#)([^"?#]+\.(?:js|css))"')
+
+
+def page_html(text: str, build: str) -> str:
+    """A page of the web UI as browsers get it: its scripts and styles from /v/<build>/ (ui_build)."""
+    return _PAGE_ASSET.sub(lambda m: f'{m[1]}="/v/{build}/{m[2]}"', text)
+
+
 class WebUIFiles(StaticFiles):
     """The web UI's files. The image has a gzip copy next to each text file (docker/build-assets.mjs, which also takes
-    the comments and spaces out of the scripts and styles); a browser that takes gzip gets that copy instead."""
+    the comments and spaces out of the scripts and styles); a browser that takes gzip gets that copy instead.
+
+    The pages (index.html, watch.html) name the build of the files they load (page_html), so a browser never keeps
+    one: what it gets is always the current page, which brings the current scripts and styles."""
+
+    pages = True
 
     def file_response(self, full_path, stat_result: os.stat_result, scope, status_code: int = 200) -> Response:
+        if self.pages and str(full_path).endswith(".html"):
+            text = page_html(Path(full_path).read_text(encoding="utf-8"), ui_build())
+            return HTMLResponse(text, status_code=status_code, headers={"Cache-Control": "no-store"})
         request_headers = Headers(scope=scope)
         compressed = f"{full_path}.gz"
         try:
@@ -332,4 +379,20 @@ class WebUIFiles(StaticFiles):
         return response
 
 
+class BuildFiles(WebUIFiles):
+    """The web UI's files at /v/<build>/…, the addresses its pages load scripts and styles from (page_html). Those of
+    the current build never change, so browsers and caches may keep them for good. Another build's are gone: a page
+    still running it gets "not found" for a part it loads later (a page of the app), and reloads (app.js)."""
+
+    pages = False
+
+    async def get_response(self, path: str, scope) -> Response:
+        if scope["path_params"].get("build") != ui_build():
+            raise StarletteHTTPException(status_code=404)
+        response = await super().get_response(path, scope)
+        response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        return response
+
+
+app.mount("/v/{build}", BuildFiles(directory=STATIC_DIR), name="build")
 app.mount("/", WebUIFiles(directory=STATIC_DIR, html=True), name="static")
