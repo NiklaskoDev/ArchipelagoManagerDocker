@@ -414,6 +414,34 @@ def cmd_spheres(args) -> dict:
     return {"recorded": "spheres" in md, "spheres": spheres}
 
 
+def cmd_spoiler(args) -> dict:
+    """Where every item lies, as the list of locations in a spoiler log has it, but read from the multidata itself, so
+    it is there for a game generated without a spoiler log as well: per location its item, who receives it, its
+    logical sphere (as cmd_spheres counts them; none for a location outside them) and whether it is checked yet. The
+    players' starting inventories come along as sphere 0, without a location. Flags as in the multidata: 1
+    progression, 2 useful, 4 trap (a starting item has none)."""
+    cmd_where(args)
+    md = decode_multidata(args.path)
+    save = load_save(args.save) if os.path.exists(args.save) else {}
+    names = Namer(md)
+    checks = save.get("location_checks", {})
+    sphere_of = {(slot, location): number for number, sphere in enumerate(md.get("spheres") or [], 1)
+                 for slot, locations in sphere.items() for location in locations}
+    placements = []
+    for slot, items in sorted(md.get("precollected_items", {}).items()):
+        for item in items:
+            placements.append({"item": names.lookup("item", slot, item), "receiver": names.player(slot), "location": None,
+                               "finder": None, "flags": 0, "sphere": 0, "found": True})
+    for slot, locations in sorted(md.get("locations", {}).items()):
+        checked = set(checks.get((0, slot), ()))
+        for location, placed in sorted(locations.items()):
+            item, receiver, flags = placed[:3]
+            placements.append({"item": names.lookup("item", receiver, item), "receiver": names.player(receiver),
+                               "location": names.lookup("location", slot, location), "finder": names.player(slot),
+                               "flags": int(flags), "sphere": sphere_of.get((slot, location)), "found": location in checked})
+    return {"placements": placements}
+
+
 def cmd_build_save(args) -> dict:
     """A save for a multiworld from how a game stands elsewhere (an archipelago.gg room, ggimport.py): the checked
     locations, the items each slot received, the hints, aliases, client states and times, all of team 0. The server
@@ -867,6 +895,7 @@ COMMANDS = {
     "names": cmd_names,
     "tracker": cmd_tracker,
     "spheres": cmd_spheres,
+    "spoiler": cmd_spoiler,
     "build-save": cmd_build_save,
     "roll": cmd_roll,
     "check": cmd_check,
@@ -892,6 +921,9 @@ def main() -> None:
     p.add_argument("save", help="the server's save; need not exist yet")
     p.add_argument("slot", type=int)
     p = sub.add_parser("spheres")
+    p.add_argument("path", help="the multidata")
+    p.add_argument("save", help="the server's save; need not exist yet")
+    p = sub.add_parser("spoiler")
     p.add_argument("path", help="the multidata")
     p.add_argument("save", help="the server's save; need not exist yet")
     p = sub.add_parser("build-save")

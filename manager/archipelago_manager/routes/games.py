@@ -22,7 +22,7 @@ from .. import notify
 from ..notify import push
 from ..core.config import CONFIG
 from ..games.rooms import ROOMS, STATUS_GOAL, RoomError, mask_secrets, sleep_minutes, slot_rules, valid_password
-from ..core.security import current_user, is_admin, manages, normal_username, organizer_user
+from ..core.security import admin_user, current_user, is_admin, manages, normal_username, organizer_user
 from ..games.textclient import TEXT_CLIENTS
 
 router = APIRouter(prefix="/api")
@@ -931,6 +931,25 @@ async def game_spheres(game_id: int, known: str = "", user: sqlite3.Row = Depend
     if known == version:
         return {"version": version, "unchanged": True}
     return {"version": version, **data}
+
+
+SPOILER_SHOWN = 200  # items per search; more are narrowed down by searching more precisely
+
+
+@router.get("/games/{game_id}/spoiler")
+async def game_spoiler(game_id: int, q: str = "", player: str = "", user: sqlite3.Row = Depends(admin_user)) -> dict:
+    """Where the items lie (ap_helper.cmd_spoiler), for the administrators alone, even of games they play in: the items
+    whose name holds every word of `q`, received by `player` if given. Starting inventories and the early spheres
+    first, at most SPOILER_SHOWN of them; `total` counts them all. Nothing without a word or a player."""
+    get_game(game_id, user)
+    _version, data = await ROOMS.spoiler(game_id)
+    placements = data["placements"]
+    words = q.lower().split()
+    matches = [p for p in placements if (not player or p["receiver"] == player)
+               and all(word in p["item"].lower() for word in words)] if words or player else []
+    matches.sort(key=lambda p: (p["sphere"] is None, p["sphere"] or 0, p["receiver"].lower(), p["item"].lower()))
+    return {"players": sorted({p["receiver"] for p in placements}, key=str.lower), "count": len(placements),
+            "total": len(matches), "items": matches[:SPOILER_SHOWN]}
 
 
 # ----------------------------------------------------------------------------------------------------------------------

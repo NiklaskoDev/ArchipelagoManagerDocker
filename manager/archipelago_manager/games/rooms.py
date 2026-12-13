@@ -237,6 +237,7 @@ class RoomManager:
         self._background: set[asyncio.Task] = set()
         self._trackers: dict[tuple[int, int], tuple[tuple[float, int] | None, dict]] = {}
         self._spheres: dict[int, tuple[tuple[float, int] | None, dict]] = {}
+        self._spoilers: dict[int, tuple[tuple[float, int] | None, dict]] = {}
         # one reading of a save at a time per game (and per tracker): the others wait and then share its result
         self._reading: dict[tuple, asyncio.Lock] = {}
 
@@ -248,6 +249,7 @@ class RoomManager:
         self._recorded.clear()
         self._trackers.clear()
         self._spheres.clear()
+        self._spoilers.clear()
         self.closing = False
 
     def room(self, game_id: int) -> Room:
@@ -740,6 +742,7 @@ class RoomManager:
         for key in [k for k in self._trackers if k[0] == game_id]:
             del self._trackers[key]
         self._spheres.pop(game_id, None)
+        self._spoilers.pop(game_id, None)
 
     async def tracker(self, game_id: int, slot: int) -> dict:
         """One slot's items, locations and hints with names (see ap_helper.cmd_tracker). Read again only when the save
@@ -767,19 +770,27 @@ class RoomManager:
         """The locations found so far by their logical sphere (see ap_helper.cmd_spheres), and a version that changes
         with the save. Read again only when the save changed. Raises apbridge.APBridgeError if Archipelago cannot read
         the game."""
-        async with self._reading.setdefault(("spheres", game_id), asyncio.Lock()):
+        return await self._whole_game("spheres", self._spheres, game_id)
+
+    async def spoiler(self, game_id: int) -> tuple[str, dict]:
+        """Where every item lies and whether it is found yet (see ap_helper.cmd_spoiler), as spheres() reads them."""
+        return await self._whole_game("spoiler", self._spoilers, game_id)
+
+    async def _whole_game(self, command: str, cache: dict, game_id: int) -> tuple[str, dict]:
+        """What a helper command reads from a game's multidata and save, kept in `cache` until the save changes."""
+        async with self._reading.setdefault((command, game_id), asyncio.Lock()):
             path = gamepaths.save_path(game_id)
             try:
                 stat = path.stat()
                 key: tuple[float, int] | None = (stat.st_mtime, stat.st_size)
             except FileNotFoundError:
                 key = None
-            cached = self._spheres.get(game_id)
+            cached = cache.get(game_id)
             if not cached or cached[0] != key:
-                data = await apbridge.run_helper("spheres", str(gamepaths.multidata_path(game_id)), str(path),
+                data = await apbridge.run_helper(command, str(gamepaths.multidata_path(game_id)), str(path),
                                                  timeout=60, version=apbridge.game_version(game_id))
                 data.pop("ok", None)
-                cached = self._spheres[game_id] = (key, data)
+                cached = cache[game_id] = (key, data)
             return (f"{key[0]}-{key[1]}" if key else "unsaved"), cached[1]
 
     def forget(self, game_id: int) -> None:
@@ -794,6 +805,7 @@ class RoomManager:
         for key in [k for k in self._trackers if k[0] == game_id]:
             del self._trackers[key]
         self._spheres.pop(game_id, None)
+        self._spoilers.pop(game_id, None)
 
     # ------------------------------------------------------------------------------------------------------------
     # notifications
