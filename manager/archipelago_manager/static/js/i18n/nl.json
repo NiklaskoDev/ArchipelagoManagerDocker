@@ -1703,7 +1703,10 @@
   "No games to show": "Geen spellen om te tonen",
   "Their games are not open to you.": "Die spellen zijn niet voor jou zichtbaar.",
   "There is no such user": "Die gebruiker bestaat niet",
-  "Nobody here is called {name}.": "Niemand hier heet {name}."
+  "Nobody here is called {name}.": "Niemand hier heet {name}.",
+  "No slot of yours in this game": "Je hebt geen slot in dit spel",
+  "The tracker follows the slots you play. Find yours on the Players tab and press “{button}”.": "De tracker volgt de slots die je speelt. Zoek de jouwe op het tabblad \"Spelers\" en druk op \"{button}\".",
+  "The tracker follows the slots you play.": "De tracker volgt de slots die je speelt."
  },
  "server": {
   " (line {0})": " (regel {0})",

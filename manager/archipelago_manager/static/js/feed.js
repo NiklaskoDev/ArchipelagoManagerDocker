@@ -39,7 +39,8 @@ export function activitySection({ gameId, mySlots, cleanup, isCurrent, source = 
   if (onlyMine) onlyMine.input.onchange = () => draw(true);
 
   const player = (name) => h("span", { class: mine.has(name) ? "tc-me" : "tc-player" }, name);
-  const item = (name) => h("span", { class: "tc-item" }, name);
+  // its class (the server knows it from the multidata): progression, useful, trap or filler
+  const item = (name, kind) => h("span", { class: kind ? `tc-item ${kind}` : "tc-item" }, name);
   const place = (name) => h("span", { class: "tc-location" }, name);
   const concerns = (e) => [e.player, e.finder, e.receiver].some((name) => mine.has(name));
   // news: what the others say, the items they send the viewer, and hints for items of theirs in the viewer's world
@@ -52,12 +53,13 @@ export function activitySection({ gameId, mySlots, cleanup, isCurrent, source = 
     let body;
     if (e.kind === "item") {
       body = e.finder === e.receiver
-        ? withNodes(t("{finder} found their {item} ({location})"), { finder: player(e.finder), item: item(e.item), location: place(e.location) })
+        ? withNodes(t("{finder} found their {item} ({location})"),
+          { finder: player(e.finder), item: item(e.item, e.item_class), location: place(e.location) })
         : withNodes(t("{finder} sent {item} to {receiver} ({location})"),
-          { finder: player(e.finder), item: item(e.item), receiver: player(e.receiver), location: place(e.location) });
+          { finder: player(e.finder), item: item(e.item, e.item_class), receiver: player(e.receiver), location: place(e.location) });
     } else if (e.kind === "hint") {
       body = [withNodes(t("Hint: {receiver}'s {item} is at {location} in {finder}'s world"),
-        { receiver: player(e.receiver), item: item(e.item), location: place(e.location), finder: player(e.finder) }),
+        { receiver: player(e.receiver), item: item(e.item, e.item_class), location: place(e.location), finder: player(e.finder) }),
       e.entrance ? [" ", h("span", { class: "tc-entrance" }, e.entrance)] : null,
       h("span", { class: "note" }, ` (${(HINT_STATUS[e.status] || (() => e.status))()})`)];
     } else if (e.kind === "chat") {

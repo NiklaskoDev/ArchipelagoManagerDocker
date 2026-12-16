@@ -57,6 +57,7 @@ def test_a_spectator_link_shows_the_game_and_nothing_to_play_it_with(ap_server, 
                         and {"item", "part"} <= {e["kind"] for e in f["entries"]} and f, timeout=30)
         kinds = {e["kind"] for e in feed["entries"]}
         assert "item" in kinds and "join" in kinds and "chat" not in kinds
+        assert all(e["item_class"] in ("progression", "useful", "trap", "filler") for e in feed["entries"] if e["kind"] == "item")
         assert "my secret plan" not in json.dumps(feed)
         assert "my secret plan" in json.dumps(admin.get(f"/api/games/{gid}/activity").json())  # the players see it
         save_now(admin, gid)

@@ -1703,7 +1703,10 @@
   "No games to show": "Aucune partie à afficher",
   "Their games are not open to you.": "Ses parties ne vous sont pas ouvertes.",
   "There is no such user": "Utilisateur introuvable",
-  "Nobody here is called {name}.": "Personne ici ne s'appelle {name}."
+  "Nobody here is called {name}.": "Personne ici ne s'appelle {name}.",
+  "No slot of yours in this game": "Vous n'avez pas de slot dans cette partie",
+  "The tracker follows the slots you play. Find yours on the Players tab and press “{button}”.": "Le tracker suit les slots que vous jouez. Trouvez le vôtre dans l'onglet « Joueurs » et appuyez sur « {button} ».",
+  "The tracker follows the slots you play.": "Le tracker suit les slots que vous jouez."
  },
  "server": {
   " (line {0})": " (ligne {0})",

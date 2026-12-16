@@ -57,6 +57,14 @@ def test_players_follow_what_happens_in_their_game(admin, make_user):
     item = next(e for e in entries if e["kind"] == "item" and e["location"] == tile)
     assert item["finder"] == "Feedy" and item["receiver"] in ("Feedy", "Quill")
     assert [e["seq"] for e in entries] == sorted(e["seq"] for e in entries) and all(e["at"] for e in entries)
+    # items and hints come with their class, from where they lie in the multidata, to color them as the text client does
+    placed = {(p["finder"], p["location"]): p["flags"] for receiver in ("Feedy", "Quill")
+              for p in admin.get(f"/api/games/{gid}/spoiler", params={"player": receiver}).json()["items"]}
+    kind = lambda flags: ("progression" if flags & 1 else "useful" if flags & 2  # noqa: E731
+                          else "trap" if flags & 4 else "filler")
+    assert item["item_class"] == kind(placed["Feedy", tile])
+    assert hint["item_class"] == kind(placed["Feedy", hint["location"]])
+    assert not any("item_class" in e for e in entries if e["kind"] not in ("item", "hint"))
     # the server's own lines and the console stay out
     assert not any("/hint_location" in json.dumps(e) for e in entries)
 

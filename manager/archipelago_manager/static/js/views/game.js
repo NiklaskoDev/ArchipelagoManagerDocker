@@ -2,7 +2,7 @@ import { h, clear, icon, toast, action, confirmDialog, openModal, fmtBytes, fmtA
          toLocalInput, fromLocalInput, withNodes, setText, copyText } from "../util.js";
 import { api, get, post, patch, del, isAdmin, canGenerate, state } from "../api.js";
 import { stateBadge, badge, chips, progressBar, progressLabelChars, copyField, copyButton, controlButtons, banner, field, checkbox, select,
-         missingGamesPanel, isActive, serverOptionsForm, deliveryStatus, canLaunch, launchButton, watchUrl, dropdown } from "../components.js";
+         missingGamesPanel, isActive, serverOptionsForm, deliveryStatus, canLaunch, launchButton, watchUrl, dropdown, empty } from "../components.js";
 import { t, tServer, plural, lang, live } from "../i18n.js";
 import { textClientSection } from "../textclient.js";
 import { activitySection } from "../feed.js";
@@ -514,19 +514,26 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
   // tracker: what a slot received, which of its locations are checked, and its hints
   // -------------------------------------------------------------------------------------------------------------------
   let trackerKey = null;
+  let reloadTracker = null;  // when its tab opens: it is read again only while it is shown
   const trackerStops = [];
   cleanup(() => trackerStops.splice(0).forEach((fn) => fn()));
 
   // Players get their own slots, whoever runs the game every player slot; rebuilt only when that list changes (a claim,
-  // an assignment).
+  // an assignment). Without a slot, where to get one.
   function syncTracker() {
     const slots = game.slots.filter((s) => s.type === 1 && (manage || s.mine));
-    const key = slots.map((s) => s.slot).join(",");
+    const key = slots.length ? slots.map((s) => s.slot).join(",") : `none:${game.claimable}`;
     if (key === trackerKey) return;
     trackerKey = key;
     trackerStops.splice(0).forEach((fn) => fn());
+    reloadTracker = null;
     clear(trackerHost);
     if (slots.length) trackerHost.append(trackerSection(slots));
+    else {
+      trackerHost.append(h("div", { class: "section" }, empty(t("No slot of yours in this game"), game.claimable
+        ? t("The tracker follows the slots you play. Find yours on the Players tab and press “{button}”.", { button: t("This is mine") })
+        : t("The tracker follows the slots you play."))));
+    }
   }
 
   // Which slot the tracker shows: a button with its name and game, opening the list of slots, the viewer's own first,
@@ -878,8 +885,9 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
     search.oninput = draw;
     content.append(h("span", { class: "muted" }, t("Loading…")));
     load();
+    reloadTracker = load;
     // the server reads the save again only when it changed, so asking often is cheap
-    every(10000, load, (fn) => trackerStops.push(fn));
+    every(10000, () => (panes.tracker.hidden ? null : load()), (fn) => trackerStops.push(fn));
     return h("div", { class: "section" }, h("div", { class: "card stack" },
       h("div", { class: "card-head tracker-head" }, h("h2", {}, manage && !slots.some((s) => s.mine) ? t("Tracker") : t("Your tracker")), picker),
       summary, rulesHost, h("div", { class: "row spread" }, tabs, h("div", { style: { minWidth: "200px" } }, search)), content,
@@ -1206,14 +1214,15 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
 
   // -------------------------------------------------------------------------------------------------------------------
   // -------------------------------------------------------------------------------------------------------------------
-  // the page in four parts: playing the game, its players, its spheres, and running it; and for the administrators
-  // where the items lie
+  // the page in five parts: playing the game, its players, the tracker, its spheres, and running it; and for the
+  // administrators where the items lie
   // -------------------------------------------------------------------------------------------------------------------
   const runs = manage || game.can_archive;
   const group = (title, ...sections) => h("div", { class: "section stack" }, h("h2", {}, title), ...sections);
   const panes = {
-    play: h("div", {}, awayHost, infoHost, trackerHost, chatHost),
+    play: h("div", {}, awayHost, infoHost, chatHost),
     players: h("div", {}, progressHost, slotsHost),
+    tracker: h("div", {}, trackerHost),
     spheres: h("div", {}),
     spoiler: admin ? h("div", {}) : null,
     manage: runs ? h("div", {}) : null,
@@ -1232,13 +1241,15 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
   } else if (runs) {  // a player who generated the game (and so may archive it) without running it
     panes.manage.append(group(t("Ending the game"), archiveHost));
   }
-  const tabs = [["play", t("Play")], ["players", t("Players")], ["spheres", t("Spheres")], admin ? ["spoiler", t("Spoiler")] : null,
+  const tabs = [["play", t("Play")], ["players", t("Players")], ["tracker", t("Tracker")], ["spheres", t("Spheres")],
+    admin ? ["spoiler", t("Spoiler")] : null,
     runs ? ["manage", t("Manage")] : null].filter(Boolean);
   const tabBar = h("div", { class: "tabs page-tabs", role: "tablist" });
-  function showTab(next) {
+  function showTab(next, first = false) {
     clear(tabBar).append(tabs.map(([key, label]) => h("button", { class: "tab", type: "button", role: "tab",
       "aria-selected": String(key === next), "aria-current": key === next ? "page" : undefined, onclick: () => showTab(key) }, label)));
     for (const [key, pane] of Object.entries(panes)) if (pane) pane.hidden = key !== next;
+    if (next === "tracker" && !first) reloadTracker?.();  // (it loaded as the page was drawn)
     if (next === "spheres") spheres.load();
     if (next === "spoiler") spoiler.load();
     // in the address, so a reload or a link opens the same part (without a step in the browser's history)
@@ -1249,7 +1260,7 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
   if (asked === "console" && consoleCard) consoleCard.open = true;
   root.append(headerHost, tabBar, ...Object.values(panes).filter(Boolean));
   drawLive();
-  showTab(asked === "console" ? "manage" : panes[asked] ? asked : "play");
+  showTab(asked === "console" ? "manage" : panes[asked] ? asked : "play", true);
   every(4000, refresh, cleanup);
   if (wakes()) wake().catch((err) => toast(err.message, "error"));
 }
