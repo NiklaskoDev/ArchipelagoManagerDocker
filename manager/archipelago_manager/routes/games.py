@@ -769,7 +769,20 @@ async def game_activity(game_id: int, after: int = 0, user: sqlite3.Row = Depend
     """What happens in the multiworld (activity.py): for everyone who sees the game. On the event loop, where the feed
     grows: a thread could find it changing while it is read."""
     get_game(game_id, user)
-    return activity.entries(game_id, after)
+    return await with_item_classes(game_id, activity.entries(game_id, after))
+
+
+async def with_item_classes(game_id: int, found: dict) -> dict:
+    """The items sent and hinted with their class (progression, useful, trap or filler), for the feed to color them as
+    Archipelago's text client does. The server's log does not say it: the multidata does, by where the item lies."""
+    if not any(e["kind"] in ("item", "hint") for e in found["entries"]):
+        return found
+    flags = await ROOMS.item_flags(game_id)
+    found["entries"] = [
+        {**e, "item_class": textclient.item_kind(flag)}
+        if e["kind"] in ("item", "hint") and (flag := flags.get((e.get("finder"), e.get("location")))) is not None else e
+        for e in found["entries"]]
+    return found
 
 
 class Visit(BaseModel):
@@ -1390,4 +1403,4 @@ async def watch_activity(token: str, after: int = 0) -> dict:
     game = _watched(token)
     if not game["spectate_activity"]:
         raise HTTPException(404, "This game does not show its activity to spectators")
-    return spectate.feed(game["id"], after)
+    return await with_item_classes(game["id"], spectate.feed(game["id"], after))

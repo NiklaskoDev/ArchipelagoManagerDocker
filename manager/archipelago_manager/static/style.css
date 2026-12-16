@@ -330,12 +330,13 @@ table.table { width: 100%; border-collapse: collapse; }
 .legend button:focus-visible { outline: 2px solid var(--accent); }
 .legend button[aria-pressed="true"] { color: var(--text); }
 
-/* text client: Archipelago's own colors on the console's dark background */
+/* text client: Archipelago's own colors on the console's dark background; the other players in gold, where Archipelago's
+   pale yellow hardly stands out from the text around it */
 .textclient { height: 380px; }
 .textclient .msg, .feed .msg { padding: 1px 0; }
 .textclient .time, .feed .time { color: #5f7186; margin-right: .7em; font-size: .9em; }
 .textclient .note, .feed .note { color: #7f93a8; font-style: italic; }
-.tc-player { color: #fafad2; }
+.tc-player { color: #ffc94a; }
 .tc-me { color: #ee00ee; }
 .tc-location { color: #00ff7f; }
 .tc-entrance { color: #6495ed; }

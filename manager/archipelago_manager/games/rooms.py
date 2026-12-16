@@ -238,6 +238,8 @@ class RoomManager:
         self._trackers: dict[tuple[int, int], tuple[tuple[float, int] | None, dict]] = {}
         self._spheres: dict[int, tuple[tuple[float, int] | None, dict]] = {}
         self._spoilers: dict[int, tuple[tuple[float, int] | None, dict]] = {}
+        # Per game, the flags of the item at each location, by its world's player and its name: read once per multidata
+        self._item_flags: dict[int, tuple[tuple[float, int] | None, dict[tuple[str, str], int]]] = {}
         # one reading of a save at a time per game (and per tracker): the others wait and then share its result
         self._reading: dict[tuple, asyncio.Lock] = {}
 
@@ -250,6 +252,7 @@ class RoomManager:
         self._trackers.clear()
         self._spheres.clear()
         self._spoilers.clear()
+        self._item_flags.clear()
         self.closing = False
 
     def room(self, game_id: int) -> Room:
@@ -776,6 +779,31 @@ class RoomManager:
         """Where every item lies and whether it is found yet (see ap_helper.cmd_spoiler), as spheres() reads them."""
         return await self._whole_game("spoiler", self._spoilers, game_id)
 
+    async def item_flags(self, game_id: int) -> dict[tuple[str, str], int]:
+        """The flags of the item at every location (1 progression, 2 useful, 4 trap), by the name of the player in whose
+        world it lies and the location's name, as the server's log names them (activity.py). Read once per multidata;
+        empty when Archipelago cannot read the game."""
+        async with self._reading.setdefault(("item_flags", game_id), asyncio.Lock()):
+            path = gamepaths.multidata_path(game_id)
+            try:
+                stat = path.stat()
+                key: tuple[float, int] | None = (stat.st_mtime, stat.st_size)
+            except FileNotFoundError:
+                key = None
+            cached = self._item_flags.get(game_id)
+            if cached and cached[0] == key:
+                return cached[1]
+            flags: dict[tuple[str, str], int] = {}
+            if key:
+                try:  # where every item lies, without a save: the item at each location is in the multidata alone
+                    data = await apbridge.run_helper("spoiler", str(path), "", timeout=60,
+                                                     version=apbridge.game_version(game_id))
+                    flags = {(p["finder"], p["location"]): p["flags"] for p in data["placements"] if p["location"]}
+                except apbridge.APBridgeError as e:
+                    log.warning("Game %s: the items' classes are not known: %s", game_id, e)
+            self._item_flags[game_id] = (key, flags)
+            return flags
+
     async def _whole_game(self, command: str, cache: dict, game_id: int) -> tuple[str, dict]:
         """What a helper command reads from a game's multidata and save, kept in `cache` until the save changes."""
         async with self._reading.setdefault((command, game_id), asyncio.Lock()):
@@ -806,6 +834,7 @@ class RoomManager:
             del self._trackers[key]
         self._spheres.pop(game_id, None)
         self._spoilers.pop(game_id, None)
+        self._item_flags.pop(game_id, None)
 
     # ------------------------------------------------------------------------------------------------------------
     # notifications

@@ -1669,7 +1669,10 @@
   "Order": "Ordre",
   "new": "nouveau",
   "{n} new": "{n} nouveaux",
-  "1 new": "1 nouveau"
+  "1 new": "1 nouveau",
+  "No slot of yours in this game": "Vous n'avez pas de slot dans cette partie",
+  "The tracker follows the slots you play. Find yours on the Players tab and press “{button}”.": "Le tracker suit les slots que vous jouez. Trouvez le vôtre dans l'onglet « Joueurs » et appuyez sur « {button} ».",
+  "The tracker follows the slots you play.": "Le tracker suit les slots que vous jouez."
  },
  "server": {
   " (line {0})": " (ligne {0})",

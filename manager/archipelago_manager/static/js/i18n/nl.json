@@ -1669,7 +1669,10 @@
   "Order": "Volgorde",
   "new": "nieuw",
   "{n} new": "{n} nieuw",
-  "1 new": "1 nieuw"
+  "1 new": "1 nieuw",
+  "No slot of yours in this game": "Je hebt geen slot in dit spel",
+  "The tracker follows the slots you play. Find yours on the Players tab and press “{button}”.": "De tracker volgt de slots die je speelt. Zoek de jouwe op het tabblad \"Spelers\" en druk op \"{button}\".",
+  "The tracker follows the slots you play.": "De tracker volgt de slots die je speelt."
  },
  "server": {
   " (line {0})": " (regel {0})",

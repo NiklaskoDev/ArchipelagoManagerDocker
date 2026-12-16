@@ -16,11 +16,12 @@ What players do in the web UI: their YAMLs, their games and slots, the tracker, 
    **Games** with the server address, password, your slot name and your files. If the game allows it you can *claim*
    a slot yourself ("This is mine"). The search above the list finds a game by its name, its worlds or your slot name.
    A game with many worlds shows the first six there (one missing on this server first); *+N more* shows the rest.
-   - A game's page has four tabs. **Play**: *Connect* (the address, the password, and your slot with its files and
+   - A game's page has five tabs. **Play**: *Connect* (the address, the password, and your slot with its files and
      what you do with it; and the spectator page and its overlay for OBS, if the game has a spectator link, to pass on
-     or to put in your stream), *Your tracker*, and *Chat and activity*. **Players**: everyone's slots, with their owner,
+     or to put in your stream), and *Chat and activity*. **Players**: everyone's slots, with their owner,
      progress and status, and *Progress over time*. *Add friend* next to an owner sends them a friend request (*Accept
-     friend request* when they asked you first; *friend* when you are friends already). **Spheres**: every location
+     friend request* when they asked you first; *friend* when you are friends already). **Tracker**: your slot's
+     items, locations and hints (4. below). **Spheres**: every location
      found so far, by its logical sphere (12. below). **Manage**, for whoever runs the game. The address keeps the
      tab, so a link or a reload opens the same one.
 3. Download your patch file(s), patch your game, and connect with the Archipelago client of your game. If the game is
@@ -35,7 +36,7 @@ What players do in the web UI: their YAMLs, their games and slots, the tracker, 
      Launcher's rule, the same for links from archipelago.gg. The button is on your game's card on the dashboard, in
      the list of games and on the game page (under *Connect*), whenever the game's server is running. In the list it
      is *Play*; with several slots of yours in the game, it asks which one.
-4. While you play, **Your tracker** on the game page shows the items you received (and from whom), the locations you
+4. While you play, the game page's **Tracker** tab shows the items you received (and from whom), the locations you
    still have to check, and your hints: where your items are, and which items of other players are in your world. It
    is read from the server's save, so it can be up to a minute behind. A game with many locations lists them by place
    (the part of their names before " - " or a bracket), each place a box that opens, with how many are left of it;
@@ -67,14 +68,16 @@ What players do in the web UI: their YAMLs, their games and slots, the tracker, 
      game's own client.
    - The connection stays open while the page is open (also across a reload, with the messages so far) and closes
      about a minute and a half after you leave the page, or right away with *Disconnect*.
-   - Commands that start with `/` belong to Archipelago's own clients and are not available here; the tracker above
+   - Commands that start with `/` belong to Archipelago's own clients and are not available here; the **Tracker** tab
      shows what `/received` and `/missing` would.
 6. **Activity**, the other view of *Chat and activity*, follows what happens in the multiworld, for every player in
    the game: chat, items
    sent and found, hints, who joins and leaves, goals, releases and collects, and the countdown. It is read from the
    server's log as it runs and kept with the game, so it is there for players who were not connected, with the time
    of each line. Filter it by chat, items, hints, or joins and goals, or show only what concerns your own slots. The
-   server's own output, the console and remote administration (`!admin`) are not shown.
+   server's own output, the console and remote administration (`!admin`) are not shown. Colors as in Archipelago's text
+   client: your slots in magenta, the other players in gold, locations in green, and items by their kind:
+   progression in purple, useful in blue, traps in salmon, filler in cyan.
    - While the game page is open in a background tab, its title counts what is new for you, such as
      *(3) Friday Async*: what the others say in the chat, the items they send you, and hints for their items in your
      world. Back on the tab, the count goes.
