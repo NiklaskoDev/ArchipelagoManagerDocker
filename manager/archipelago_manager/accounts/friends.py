@@ -100,6 +100,11 @@ def _games_together(user_id: int, others: list[int] | None = None) -> dict[int, 
     return {r["user_id"]: r["n"] for r in rows if wanted is None or r["user_id"] in wanted}
 
 
+def games_together(user_id: int, other_id: int) -> int:
+    """In how many games both own a slot."""
+    return _games_together(user_id, [other_id]).get(other_id, 0)
+
+
 def suggestions(user_id: int, known: set[int], limit: int = 8) -> list[dict]:
     """People the user played with (they own slots in the same games), most games together first, who are not their
     friends and have no request waiting either way."""

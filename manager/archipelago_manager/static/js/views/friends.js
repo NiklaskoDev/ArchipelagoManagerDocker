@@ -5,6 +5,7 @@ import { get, post, del } from "../api.js";
 import { pageHeader, empty } from "../components.js";
 import { t, plural } from "../i18n.js";
 import { every } from "../live.js";
+import { profileHref } from "../people.js";
 
 export default async function render({ root, cleanup, isCurrent }) {
   const requestsHost = h("div");
@@ -47,7 +48,7 @@ export default async function render({ root, cleanup, isCurrent }) {
 
   const person = (p, ...details) => {
     const parts = details.filter(Boolean);
-    return h("div", {}, h("span", { class: "slot-name" }, p.username),
+    return h("div", {}, h("a", { class: "slot-name", href: profileHref(p.username) }, p.username),
       parts.length ? h("div", { class: "muted small" }, parts.flatMap((part, i) => (i ? [" · ", part] : [part]))) : null);
   };
   const list = (rows) => h("div", { class: "card stack tight" }, rows);

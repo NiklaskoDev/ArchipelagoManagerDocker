@@ -5,6 +5,7 @@ import { banner, loading, field, checkbox } from "./components.js";
 import { t, plural, lang, locale, LANGUAGES, setLanguage, live } from "./i18n.js";
 import { liveControl } from "./live.js";
 import { notificationsDialog, forgetThisBrowser, registerServiceWorker } from "./notifications.js";
+import { profileHref } from "./people.js";
 
 // path, page, section of the nav, and the title of the browser tab (a page with a name of its own sets it: setTitle)
 const ROUTES = [
@@ -16,6 +17,7 @@ const ROUTES = [
   [/^\/configs\/new$/, () => import("./views/config-edit.js"), "configs", () => t("New YAML")],
   [/^\/configs\/(\d+)$/, () => import("./views/config-edit.js"), "configs", () => t("My YAMLs")],
   [/^\/friends$/, () => import("./views/friends.js"), null, () => t("Friends")],
+  [/^\/users\/([^/]+)$/, () => import("./views/profile.js"), null, () => t("Profile")],
   [/^\/generate$/, () => import("./views/generate.js"), "generate", () => t("Generate")],
   [/^\/jobs\/(\d+)$/, () => import("./views/job.js"), "generate", () => t("Generation")],
   [/^\/signups$/, () => import("./views/signups.js"), "signups", () => t("Sign-ups")],
@@ -274,6 +276,7 @@ function drawUserMenu(menu) {
   const item = (iconName, label, onclick) => h("button", { class: "menu-item", type: "button", role: "menuitem",
     onclick: (e) => { e.stopPropagation(); menu.hidden = true; onclick(); } }, icon(iconName, 14), label);
   clear(menu).append(
+    item("user", t("My profile"), () => { location.hash = profileHref(user.username); }),
     item("users", [t("Friends"), friendRequests ? h("span", { class: "menu-value" }, h("span", { class: "badge warn" }, String(friendRequests))) : null],
       () => { location.hash = "#/friends"; }),
     item("key", user.has_password ? t("Change password") : t("Set a password"), passwordDialog),
