@@ -264,9 +264,14 @@ def test_claiming_slots(uploaded, admin, make_user):
     assert r.status_code == 200 and r.json()["my_slots"][0]["slot"] == slot and r.json()["configs_added"] == 1
     assert [f["filename"] for s in r.json()["slots"] if s["mine"] for f in s["files"]]  # her patch is available
     assert bob.post(f"/api/games/{gid}/slots/{slot}/claim").status_code == 409  # taken
-    assert bob.post(f"/api/games/{gid}/slots/{slot}/unclaim").status_code == 403  # not Bob's to release
+    assert bob.post(f"/api/games/{gid}/slots/{slot}/unclaim").status_code == 403  # not Bob's to leave
     assert alice.post(f"/api/games/{gid}/slots/{slot}/unclaim").status_code == 200
     assert bob.post(f"/api/games/{gid}/slots/{slot}/claim").status_code == 200  # free again
+    # in a game for its players only, leaving one's last slot is leaving the game
+    admin.patch(f"/api/games/{gid}", json={"visibility": "participants"})
+    r = bob.post(f"/api/games/{gid}/slots/{slot}/unclaim")
+    assert r.status_code == 200 and r.json() == {"left": True}
+    assert bob.get(f"/api/games/{gid}").status_code == 404
 
 
 def test_game_settings_validation(uploaded, admin):

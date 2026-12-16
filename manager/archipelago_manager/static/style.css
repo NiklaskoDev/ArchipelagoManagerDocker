@@ -143,6 +143,29 @@ span, code, strong, em, a, bdi { unicode-bidi: isolate; }
 .list-search { min-width: 200px; max-width: 320px; }
 .list-none { padding: 0 16px 14px; }
 .avatar { flex: none; width: 22px; height: 22px; border-radius: 50%; object-fit: cover; background: var(--surface-2); }
+/* people (people.js): the first letter of a name for one without a picture, the name that opens their card, the card */
+.avatar.letter { display: inline-flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; line-height: 1;
+  user-select: none; }
+.person-link { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; text-align: left;
+  text-decoration: underline dotted color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 3px; }
+.person-link:hover, .person-link[aria-expanded="true"] { color: var(--accent); }
+.player-card { width: 290px; padding: 14px; display: flex; flex-direction: column; gap: 10px; white-space: normal; }
+.player-card-head { display: flex; gap: 12px; align-items: center; }
+.player-card-name { min-width: 0; overflow-wrap: anywhere; }
+.player-card-actions { gap: 8px; }
+/* a user's profile (views/profile.js) */
+.profile-head { display: flex; gap: 18px; align-items: center; margin-bottom: 22px; }
+.profile-head > .stack { min-width: 0; }
+.profile-head h1 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; overflow-wrap: anywhere; }
+.profile-head p { margin: 0; }
+.tile .sub { margin-top: 4px; overflow-wrap: anywhere; }
+.world-bar { display: grid; grid-template-columns: minmax(120px, 1fr) 2fr minmax(130px, auto); align-items: center; gap: 12px; }
+.world-bar .world-name { font-weight: 600; overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  .profile-head { gap: 14px; align-items: flex-start; }
+  .world-bar { grid-template-columns: 1fr auto; gap: 4px 10px; }
+  .world-bar .progress { grid-column: 1 / -1; grid-row: 2; }
+}
 .menu { position: absolute; right: 0; top: calc(100% + 6px); min-width: 190px; background: var(--surface); border: 1px solid var(--border);
   border-radius: var(--radius); box-shadow: var(--shadow); padding: 6px; z-index: 30; }
 .menu-item { display: flex; width: 100%; align-items: center; gap: 8px; padding: 8px 10px; border: 0; background: none; color: var(--text);
@@ -579,9 +602,13 @@ input.switch:disabled { opacity: .5; cursor: not-allowed; }
   .table tbody tr:hover { background: none; }
   .table td { position: relative; padding: 3px 0; border: 0; text-align: left; overflow-wrap: anywhere; }
   .table td:empty { display: none; }
-  /* the label in a column of its own, so a value of several lines stays beside it */
+  /* the label in a column of its own, so a value of several lines stays beside it: a float out in the padding, which
+     the cell grows around when the label takes more lines than the value. Its percentages are of the cell's content,
+     62% of the row: 61.3% of that is the 38% of the row in the padding. */
   .table td[data-label] { padding-left: min(38%, 170px); }
-  .table td[data-label]::before { content: attr(data-label); position: absolute; left: 0; top: 3px; width: calc(min(38%, 170px) - 10px);
+  .table td[data-label]:not(:empty) { display: flow-root; }
+  .table td[data-label]::before { content: attr(data-label); float: left; margin-left: calc(-1 * min(61.3%, 170px));
+    width: calc(min(61.3%, 170px) - 10px);
     color: var(--muted); font-size: .75rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; line-height: 1.95;
     overflow-wrap: anywhere; }
   .table td.actions { padding-top: 8px; white-space: normal; text-align: left; }
@@ -590,6 +617,9 @@ input.switch:disabled { opacity: .5; cursor: not-allowed; }
   .table td.select-col { position: absolute; top: 10px; right: 0; width: auto; padding: 0; }
   .card.flush .table td.select-col { right: 14px; }
   .table td.select-col ~ td:nth-child(2) { padding-right: 32px; }
+  /* (its content is 32px narrower: 38% of the row is 61.3% of it, and 19.6px) */
+  .table td.select-col ~ td:nth-child(2)[data-label]::before { margin-left: calc(-1 * min(61.3% + 19.6px, 170px));
+    width: calc(min(61.3% + 19.6px, 170px) - 10px); }
   .copyfield { max-width: 100%; }
   .table .copyfield code { white-space: normal; overflow-wrap: anywhere; }
 }
@@ -624,7 +654,7 @@ input.switch:disabled { opacity: .5; cursor: not-allowed; }
 @media (min-width: 861px) {
   .table td.status-cell { min-width: 220px; }
   .table td.status-cell .slot-said { max-width: 340px; }
-  .table td.files-cell { width: 1%; }
+  .table td.files-cell { width: 1%; white-space: nowrap; }
   .table td.files-cell > .row { flex-wrap: nowrap; }
 }
 .row.tight { gap: 6px; }

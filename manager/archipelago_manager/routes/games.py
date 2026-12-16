@@ -46,12 +46,15 @@ def is_offered_to(game_id: int, user_id: int) -> bool:
                         (game_id, user_id)) is not None
 
 
+def can_see(row: sqlite3.Row, user: sqlite3.Row) -> bool:
+    """Whether a user sees a game: whoever runs it, its players and those offered a slot, or everyone if it is open."""
+    return (manages(row, user) or row["visibility"] == "all" or is_participant(row["id"], user["id"])
+            or is_offered_to(row["id"], user["id"]))
+
+
 def get_game(game_id: int, user: sqlite3.Row) -> sqlite3.Row:
     row = db.query_one("SELECT * FROM games WHERE id = ?", (game_id,))
-    if not row:
-        raise HTTPException(404, "No such game")
-    if not (manages(row, user) or row["visibility"] == "all" or is_participant(game_id, user["id"])
-            or is_offered_to(game_id, user["id"])):
+    if not row or not can_see(row, user):
         raise HTTPException(404, "No such game")
     return row
 
@@ -1120,12 +1123,16 @@ async def claim_slot(game_id: int, slot: int, request: Request, user: sqlite3.Ro
 
 @router.post("/games/{game_id}/slots/{slot}/unclaim")
 async def unclaim_slot(game_id: int, slot: int, request: Request, user: sqlite3.Row = Depends(current_user)) -> dict:
-    get_game(game_id, user)
+    """The player leaves their slot: it stays in the game with its progress, for someone else to take. A game for its
+    players only is left with the last slot there, so then only {"left": true} comes back."""
+    game = get_game(game_id, user)
     target = _get_slot(game_id, slot)
     if target["user_id"] != user["id"]:
         raise HTTPException(403, "That slot is not yours")
     db.execute(f"UPDATE game_slots SET user_id = NULL, {NEW_PLAYER} WHERE game_id = ? AND slot = ?",
                (None, game_id, slot))
+    if not can_see(game, user):
+        return {"left": True}
     return await _detail(game_id, user, request)
 
 

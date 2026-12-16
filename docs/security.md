@@ -51,6 +51,8 @@
   shares with them; ending the friendship ends both.
 - Friends: a request names its receiver by user name, and nothing changes until they accept. A player has at most 200
   friends and requests, and at most 30 requests waiting for an answer.
+- Profiles are open to everyone signed in (a disabled user's only to admins). Their numbers count all of a player's
+  games, but a game is named or listed, the fastest goal's included, only for those who can open that game.
 - Signing in with Discord uses OAuth2 with a single-use `state` bound to the browser that started it, a fixed redirect
   address, and Discord's account ID; Discord's tokens are revoked right after use. Disabled users cannot sign in this
   way either.

@@ -10,6 +10,7 @@ import { awaySummary } from "../away.js";
 import { progressSection, playedText } from "../progresschart.js";
 import { sphereSection } from "../spheres.js";
 import { spoilerSection } from "../spoiler.js";
+import { personButton } from "../people.js";
 import { every } from "../live.js";
 
 // what a backup was made for, and the kind of a game file, as the server names them
@@ -263,9 +264,22 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
           s.player_status ? t("Change status") : t("Set status")) : null,
         s.handover ? null : h("button", { class: "btn sm ghost", type: "button", title: t("Let someone else play on from where you are"),
           onclick: () => handoverDialog(s) }, t("Hand over")),
-        h("button", { class: "btn sm ghost", type: "button", onclick: action(async () => applyGame(await post(`/api/games/${id}/slots/${s.slot}/unclaim`))) },
-          t("Release"))) : null,
+        h("button", { class: "btn sm ghost", type: "button", onclick: action(() => leaveSlot(s)) }, t("Leave slot"))) : null,
       handoverLine(s));
+  }
+
+  // The player gives up a slot: it stays in the game with its progress, for someone else (or nobody) to take. In a game
+  // for its players only, leaving the last slot there is leaving the game too.
+  async function leaveSlot(s) {
+    const lastHere = game.visibility === "participants" && game.my_slots.length === 1 && !manage;
+    const message = [t("{slot} stays in the game with everything found in it so far, but is no longer yours.", { slot: s.name }),
+      game.claimable ? t("You can claim it again as long as nobody else has.") : t("Only whoever runs the game can give it back to you."),
+      lastHere ? t("You will no longer see this game.") : null].filter(Boolean).join(" ");
+    if (!(await confirmDialog(message, { title: t("Leave {slot}?", { slot: s.name }), confirmText: t("Leave slot") }))) return;
+    const result = await post(`/api/games/${id}/slots/${s.slot}/unclaim`);
+    toast(t("You left {slot}", { slot: s.name }), "success");
+    if (result.left) location.hash = "#/games";
+    else applyGame(result);
   }
 
   function allMyFiles() {
@@ -334,29 +348,6 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
     });
   }
 
-  // Next to the owner of someone else's slot: ask them to be friends, answer their request, or what it is already
-  // (accounts/friends.py). Friends share configs with each other alone and generate games together.
-  function friendControl(slot) {
-    const name = slot.owner;
-    if (slot.friend === "none") {
-      return h("button", { class: "btn sm ghost", type: "button", title: t("Send {name} a friend request", { name }), onclick: action(async () => {
-        const result = await post("/api/friends", { username: name });
-        toast(result.status === "accepted" ? t("You and {name} are friends now", { name }) : t("Friend request sent to {name}", { name }), "success");
-        await refresh();
-      }) }, icon("userPlus", 14), t("Add friend"));
-    }
-    if (slot.friend === "asked_you") {
-      return h("button", { class: "btn sm primary", type: "button", title: t("{name} sent you a friend request", { name }), onclick: action(async () => {
-        await post(`/api/friends/${slot.user_id}/accept`);
-        toast(t("You and {name} are friends now", { name }), "success");
-        await refresh();
-      }) }, icon("check", 14), t("Accept friend request"));
-    }
-    if (slot.friend === "asked") return h("span", { class: "muted small", title: t("Waiting for an answer") }, t("Friend request sent"));
-    if (slot.friend === "friends") return badge(t("friend"), "muted");
-    return null;
-  }
-
   function ownerCell(slot) {
     if (slot.type !== 1) return h("span", { class: "muted" }, "—");
     if (manage) {
@@ -371,12 +362,14 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
             "Copied {n} YAML files from this game into the user's library"), "success");
         } catch (err) { toast(err.message, "error"); applyGame(await get(`/api/games/${id}`)); }
       };
-      const add = friendControl(slot);
-      return h("div", { class: "stack tight" }, add ? h("div", { class: "row owner-line" }, sel, add) : sel, handoverLine(slot));
+      // the owner's card (people.js), with a friend request and their profile: beside the select, which shows the name
+      const card = slot.owner ? personButton(slot.owner, { iconOnly: true }) : null;
+      return h("div", { class: "stack tight" }, card ? h("div", { class: "row owner-line" }, sel, card) : sel, handoverLine(slot));
     }
     if (slot.mine) return h("strong", {}, t("You"));  // what they do with it is under Connect
     if (slot.owner) {
-      const line = h("div", { class: "row owner-line" }, h("span", {}, slot.owner), friendControl(slot));
+      // their name opens their card (people.js); a disabled account (friend: null) has none
+      const line = slot.friend ? personButton(slot.owner) : h("span", {}, slot.owner);
       return slot.handover ? h("div", { class: "stack tight" }, line, handoverLine(slot)) : line;
     }
     if (slot.claimable) {
@@ -412,7 +405,7 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
         ? h("p", { class: "muted small", style: { marginTop: "8px" } }, t("Find your slot above and press “{button}” to get your files.", { button: t("This is mine") }),
           game.single_claim ? [" ", t("Each player can claim one slot.")] : null) : null,
       !manage && game.claimable && game.single_claim && game.my_slots.length && game.slots.some((s) => s.type === 1 && !s.user_id)
-        ? h("p", { class: "muted small", style: { marginTop: "8px" } }, t("Each player can claim one slot. To swap, release yours first.")) : null));
+        ? h("p", { class: "muted small", style: { marginTop: "8px" } }, t("Each player can claim one slot. To swap, leave yours first.")) : null));
   }
 
   function signature() {

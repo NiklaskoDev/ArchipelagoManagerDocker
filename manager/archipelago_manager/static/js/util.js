@@ -230,6 +230,11 @@ export function fmtDate(ts) {
   return ts ? live(() => new Date(ts * 1000).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" })) : "—";
 }
 
+// a day, without the time: "Dec 16, 2026"
+export function fmtDay(ts) {
+  return ts ? live(() => new Date(ts * 1000).toLocaleDateString(locale, { dateStyle: "medium" })) : "—";
+}
+
 // "3 min ago". The singular of the days has its own text: German says "vor 1 Tag" but "vor 4 Tagen".
 export function fmtAgo(ts) {
   return live(() => ago(ts));
