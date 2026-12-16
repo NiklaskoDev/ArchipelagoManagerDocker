@@ -46,12 +46,15 @@ def is_offered_to(game_id: int, user_id: int) -> bool:
                         (game_id, user_id)) is not None
 
 
+def can_see(row: sqlite3.Row, user: sqlite3.Row) -> bool:
+    """Whether a user sees a game: whoever runs it, its players and those offered a slot, or everyone if it is open."""
+    return (manages(row, user) or row["visibility"] == "all" or is_participant(row["id"], user["id"])
+            or is_offered_to(row["id"], user["id"]))
+
+
 def get_game(game_id: int, user: sqlite3.Row) -> sqlite3.Row:
     row = db.query_one("SELECT * FROM games WHERE id = ?", (game_id,))
-    if not row:
-        raise HTTPException(404, "No such game")
-    if not (manages(row, user) or row["visibility"] == "all" or is_participant(game_id, user["id"])
-            or is_offered_to(game_id, user["id"])):
+    if not row or not can_see(row, user):
         raise HTTPException(404, "No such game")
     return row
 

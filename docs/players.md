@@ -19,8 +19,10 @@ What players do in the web UI: their YAMLs, their games and slots, the tracker, 
    - A game's page has four tabs. **Play**: *Connect* (the address, the password, and your slot with its files and
      what you do with it; and the spectator page and its overlay for OBS, if the game has a spectator link, to pass on
      or to put in your stream), *Your tracker*, and *Chat and activity*. **Players**: everyone's slots, with their owner,
-     progress and status, and *Progress over time*. *Add friend* next to an owner sends them a friend request (*Accept
-     friend request* when they asked you first; *friend* when you are friends already). **Spheres**: every location
+     progress and status, and *Progress over time*. An owner's name opens their player card: their picture, how many
+     games and goals they have, and how many games you played together, with *Add friend* (*Accept friend request*
+     when they asked you first; *friend* when you are friends already) and *Profile* (see *Profiles* below). Whoever
+     runs the game finds the card on the person icon next to the owner. **Spheres**: every location
      found so far, by its logical sphere (12. below). **Manage**, for whoever runs the game. The address keeps the
      tab, so a link or a reload opens the same one.
 3. Download your patch file(s), patch your game, and connect with the Archipelago client of your game. If the game is
@@ -139,11 +141,18 @@ generate with *start the server when done* while another of yours runs is genera
 administrators have none of these limits, and they can start a game of yours while another one runs.
 
 **Friends:** *Friends* in the user menu (top right) opens the page where you add someone by their user name (as it
-shows next to their slots), or *Add friend* next to their slot on a game's **Players** tab. They see your request on their dashboard and on their **Friends** page, and the user button
+shows next to their slots), or *Add friend* on their player card (their name on a game's **Players** tab). They see your request on their dashboard and on their **Friends** page, and the user button
 counts the requests waiting for them; once they accept you are friends; asking someone who has
 asked you already accepts their request. *Take back* withdraws a request of yours, *Decline* turns one down, *Remove*
 ends a friendship. **People you played with** suggests those who had slots in your games. Friends can share YAMLs
 with each other alone, and generate games with each other in (see *Generating your own games* above).
+
+**Profiles:** *My profile* in the user menu, *Profile* on a player card and the names on the **Friends** page open a
+player's profile: their games (ongoing, finished, aborted), goals reached, locations checked, their fastest goal and
+the average time to one (from the start of the game, or of the race), friends, games they generated and YAMLs, the
+worlds they play most, and their latest games with their slots, progress and status. Everyone signed in can open
+anyone's profile. The numbers count all of a player's games, but only the games you can open yourself are named or
+listed.
 
 **Sharing YAMLs:** *Share…* next to one of your YAMLs offers it to **every player on this server**, to **all your
 friends** (also those you add later), or to **only the friends you choose**; the same dialog changes that later or

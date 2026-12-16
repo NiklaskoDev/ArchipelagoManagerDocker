@@ -30,7 +30,7 @@ from .generation.jobs import GENERATION
 from .games.rooms import ROOMS
 from .games.textclient import TEXT_CLIENTS
 from .routes import admin, apworlds, auth, configs, friends, games, jobs, roms
-from .routes import presets as preset_routes, push as push_routes, tokens, versions as version_routes
+from .routes import presets as preset_routes, profiles as profile_routes, push as push_routes, tokens, versions as version_routes
 from .routes import signups as signup_routes
 from .routes import sources as source_routes
 from .core.security import CSRF_HEADER, CSRF_VALUE, SAFE_METHODS, bearer_token, token_for_request, user_for_request
@@ -295,7 +295,7 @@ def health() -> dict:
 
 
 for module in (auth, configs, apworlds, source_routes, games, jobs, signup_routes, admin, roms, version_routes, tokens,
-               preset_routes, friends, push_routes):
+               preset_routes, friends, push_routes, profile_routes):
     app.include_router(module.router)
 
 def accepts_gzip(accept_encoding: str) -> bool:

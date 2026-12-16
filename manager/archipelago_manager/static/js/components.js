@@ -58,6 +58,8 @@ export function chips(names, missing = [], { limit = 0, open = false, onToggle =
 // The menu is fixed to the screen, so a card or a table that scrolls sideways doesn't cut it off: it hangs from the
 // button's right edge, opens upwards when there's more room there, and takes the button's width when `stretch()` says
 // so (a phone).
+let closeOpenMenu = null;  // one menu open at a time: another's button stops the click that would close this one
+
 export function dropdown(button, menu, { onOpen = null, stretch = null } = {}) {
   const wrap = h("span", { class: "dropdown" }, button, menu);
   menu.hidden = true;
@@ -78,21 +80,33 @@ export function dropdown(button, menu, { onOpen = null, stretch = null } = {}) {
     menu.style.top = `${up ? at.top - gap - Math.min(height, room) : at.bottom + gap}px`;
   };
   const follow = (e) => { if (!menu.contains(e.target)) place(); };  // the page scrolls, not the list in the menu
+  // Escape closes it wherever the focus is: a button in it that was busy, or redrawn, leaves the focus nowhere
+  const escape = (e) => {
+    if (e.key !== "Escape") return;
+    e.stopPropagation();
+    close();
+    button.focus();
+  };
   const close = () => {
     if (menu.hidden) return;
     menu.hidden = true;
+    if (closeOpenMenu === close) closeOpenMenu = null;
     button.setAttribute("aria-expanded", "false");
     document.removeEventListener("click", close);
+    document.removeEventListener("keydown", escape, true);
     removeEventListener("scroll", follow, true);
     removeEventListener("resize", place);
   };
   button.addEventListener("click", (e) => {
     e.stopPropagation();
     if (!menu.hidden) { close(); return; }
+    closeOpenMenu?.();
+    closeOpenMenu = close;
     menu.hidden = false;
     place();
     button.setAttribute("aria-expanded", "true");
     document.addEventListener("click", close);
+    document.addEventListener("keydown", escape, true);
     addEventListener("scroll", follow, true);
     addEventListener("resize", place);
     if (onOpen) onOpen();
@@ -104,15 +118,14 @@ export function dropdown(button, menu, { onOpen = null, stretch = null } = {}) {
     if (e.target.closest("a.menu-item")) close();
   });
   wrap.addEventListener("keydown", (e) => {
-    if (menu.hidden) return;
-    if (e.key === "Escape") { e.stopPropagation(); close(); button.focus(); return; }
-    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    if (menu.hidden || (e.key !== "ArrowDown" && e.key !== "ArrowUp")) return;
     const items = [...menu.querySelectorAll(".menu-item")];
     const at = items.indexOf(document.activeElement);
     items[e.key === "ArrowDown" ? (at + 1) % items.length : at <= 0 ? items.length - 1 : at - 1]?.focus();
     e.preventDefault();
   });
   wrap.close = close;
+  wrap.place = place;  // for a menu filled after it opened (people.js)
   return wrap;
 }
 
