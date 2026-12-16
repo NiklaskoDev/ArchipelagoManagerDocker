@@ -263,9 +263,22 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
           s.player_status ? t("Change status") : t("Set status")) : null,
         s.handover ? null : h("button", { class: "btn sm ghost", type: "button", title: t("Let someone else play on from where you are"),
           onclick: () => handoverDialog(s) }, t("Hand over")),
-        h("button", { class: "btn sm ghost", type: "button", onclick: action(async () => applyGame(await post(`/api/games/${id}/slots/${s.slot}/unclaim`))) },
-          t("Release"))) : null,
+        h("button", { class: "btn sm ghost", type: "button", onclick: action(() => leaveSlot(s)) }, t("Leave slot"))) : null,
       handoverLine(s));
+  }
+
+  // The player gives up a slot: it stays in the game with its progress, for someone else (or nobody) to take. In a game
+  // for its players only, leaving the last slot there is leaving the game too.
+  async function leaveSlot(s) {
+    const lastHere = game.visibility === "participants" && game.my_slots.length === 1 && !manage;
+    const message = [t("{slot} stays in the game with everything found in it so far, but is no longer yours.", { slot: s.name }),
+      game.claimable ? t("You can claim it again as long as nobody else has.") : t("Only whoever runs the game can give it back to you."),
+      lastHere ? t("You will no longer see this game.") : null].filter(Boolean).join(" ");
+    if (!(await confirmDialog(message, { title: t("Leave {slot}?", { slot: s.name }), confirmText: t("Leave slot") }))) return;
+    const result = await post(`/api/games/${id}/slots/${s.slot}/unclaim`);
+    toast(t("You left {slot}", { slot: s.name }), "success");
+    if (result.left) location.hash = "#/games";
+    else applyGame(result);
   }
 
   function allMyFiles() {
@@ -412,7 +425,7 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
         ? h("p", { class: "muted small", style: { marginTop: "8px" } }, t("Find your slot above and press “{button}” to get your files.", { button: t("This is mine") }),
           game.single_claim ? [" ", t("Each player can claim one slot.")] : null) : null,
       !manage && game.claimable && game.single_claim && game.my_slots.length && game.slots.some((s) => s.type === 1 && !s.user_id)
-        ? h("p", { class: "muted small", style: { marginTop: "8px" } }, t("Each player can claim one slot. To swap, release yours first.")) : null));
+        ? h("p", { class: "muted small", style: { marginTop: "8px" } }, t("Each player can claim one slot. To swap, leave yours first.")) : null));
   }
 
   function signature() {
