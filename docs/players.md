@@ -14,7 +14,9 @@ What players do in the web UI: their YAMLs, their games and slots, the tracker, 
      that cannot be placed with these options, is beyond it.
 2. When an admin generates a game with your YAML, or uploads a game with a slot of that name, it appears under
    **Games** with the server address, password, your slot name and your files. If the game allows it you can *claim*
-   a slot yourself ("This is mine"). The search above the list finds a game by its name, its worlds or your slot name.
+   a slot yourself ("This is mine"). *Leave slot* (under *Connect*) gives a slot up: it stays in the game with
+   everything found in it, for someone else to take, and you can claim it back only while the game allows claiming and
+   nobody else has. The search above the list finds a game by its name, its worlds or your slot name.
    A game with many worlds shows the first six there (one missing on this server first); *+N more* shows the rest.
    - A game's page has four tabs. **Play**: *Connect* (the address, the password, and your slot with its files and
      what you do with it; and the spectator page and its overlay for OBS, if the game has a spectator link, to pass on
