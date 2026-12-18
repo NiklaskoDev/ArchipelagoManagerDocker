@@ -66,8 +66,8 @@ def summary(game_id: int, slots: set[str], since: float) -> dict | None:
     chat = sum(1 for e in new if e["kind"] == "chat" and not mine(e["player"]))
     # who got stuck meanwhile and still is
     stuck_now = {r["name"]: r for r in db.query("SELECT name, status_note, status_at FROM game_slots "
-                                                "WHERE game_id = ? AND player_status = 'stuck' AND goal_at IS NULL",
-                                                (game_id,))}
+                                                "WHERE game_id = ? AND player_status = 'stuck' AND goal_at IS NULL "
+                                                "AND released_at IS NULL", (game_id,))}
     stuck = [{"player": name, "note": row["status_note"], "at": row["status_at"]} for name, row in stuck_now.items()
              if name not in slots and row["status_at"] and row["status_at"] > since]
 

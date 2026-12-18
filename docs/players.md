@@ -110,7 +110,7 @@ What players do in the web UI: their YAMLs, their games and slots, the tracker, 
     [browser notification](#browser-notifications) if you turned those on); it says how many hinted items of the
     others are waiting in your world. It comes again after as many days, three times at most. Playing on, setting a
     status or taking over the slot counts as playing; on *a break* you are not reminded, nor once you reached your
-    goal or offer your slot.
+    goal, released your items or offer your slot.
 11. **Progress over time** (the game page's *Players* tab) charts every player's share of their locations checked, from
     the first check on, with a dot where someone reached their goal. The thicker *Total* line is the whole game: all
     locations checked out of all of them, as the game's progress bar counts them, so a bigger world weighs more. Point
@@ -120,7 +120,9 @@ What players do in the web UI: their YAMLs, their games and slots, the tracker, 
     dotted one. With more than 24 players, your own slots are in color and the others gray. While the game runs, the
     slots below it show each
     player's progress, and when they reached their goal; once it is over, a table of results lists who reached their
-    goal first, and after how long, then who got furthest.
+    goal first, and after how long, then who got furthest. A player who released their items (`!release`, or *Release
+    my items* in the tracker) without reaching their goal is *Released*: done all the same, listed after those who
+    reached their goal.
 12. **Spheres** (the game page's *Spheres* tab) lists every location found so far by its logical sphere, as
     Archipelago's own sphere tracker does: sphere 1 can be reached from the start, sphere 2 with the items found in
     sphere 1, and so on, so the spheres show how far the multiworld has come and where it waits. Each sphere shows how
@@ -131,8 +133,8 @@ What players do in the web UI: their YAMLs, their games and slots, the tracker, 
     can differ from the playthrough in the spoiler log. A multiworld from an Archipelago version that did not record
     spheres yet has none to show. Like *Activity*, it is for everyone who sees the game.
 13. **Archive:** *Games → Archive* lists the games you were in that are over, *Finished* (every player reached their
-    goal) or *Aborted* (moved there before that), with when they ended, the playing time, how many reached their goal,
-    and a link to the results. Filter by outcome or search by game, world or slot name.
+    goal or released their items) or *Aborted* (moved there before that), with when they ended, the playing time, how
+    many reached their goal (and how many released instead), and a link to the results. Filter by outcome or search by game, world or slot name.
 
 **Generating your own games** (when an admin lets players generate, *Admin → Settings*): *Generate* works as it does
 for admins, with your own YAMLs and those your friends share with you (see *Friends* below). Picking a friend's

@@ -47,6 +47,9 @@ MESSAGES = {
     "Everyone finished {game}!": "Tout le monde a terminé {game} !",
     "All {n} players reached their goal. Congratulations!":
         "Les {n} joueurs ont tous atteint leur objectif. Félicitations !",
+    "Everyone is done with {game}": "Tout le monde en a fini avec {game}",
+    "{goals} of {n} players reached their goal, the others released their items.":
+        "{goals} joueurs sur {n} ont atteint leur objectif, les autres ont libéré leurs objets.",
     # a player says they are stuck
     "{player} is stuck": "{player} est bloqué",
     "In {game}: {note}": "Dans {game} : {note}",

@@ -114,8 +114,8 @@ async def check(now: float | None = None) -> None:
         last = _last_checks(game["id"])
         names = {s["slot"]: s["name"] for s in slots}
         for slot in slots:
-            if slot["user_id"] is None or slot["goal_at"] is not None or slot["player_status"] == "away" \
-                    or slot["handover_at"] is not None:
+            if slot["user_id"] is None or slot["goal_at"] is not None or slot["released_at"] is not None \
+                    or slot["player_status"] == "away" or slot["handover_at"] is not None:
                 continue
             since = idle_since(game, slot, last)
             reminded_at, count = slot["reminded_at"], slot["reminders"]
@@ -127,7 +127,7 @@ async def check(now: float | None = None) -> None:
                 continue
             # someone else played after this player stopped: they are the ones holding the game up
             others = max((at for other in slots if other["slot"] != slot["slot"]
-                          for at in (last.get(other["slot"]), other["goal_at"]) if at), default=0)
+                          for at in (last.get(other["slot"]), other["goal_at"], other["released_at"]) if at), default=0)
             if others <= since:
                 continue
             db.execute("UPDATE game_slots SET reminded_at = ?, reminders = ? WHERE game_id = ? AND slot = ?",

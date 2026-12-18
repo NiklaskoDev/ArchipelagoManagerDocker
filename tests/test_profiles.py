@@ -38,7 +38,7 @@ def test_a_profile_counts_every_game_and_names_the_ones_the_viewer_sees(admin, m
     assert theirs["stats"]["games"] == 2
     assert [g["id"] for g in theirs["recent"]] == [gid]
     game = theirs["recent"][0]
-    assert game["slots"] == [{"name": "Pro", "game": "ChecksFinder", "goal": False}] and game["players"] == 2
+    assert game["slots"] == [{"name": "Pro", "game": "ChecksFinder", "goal": False, "released": False}] and game["players"] == 2
     assert game["outcome"] == "playing" and game["locations"] == 25
 
     # friends: asked, asked you, friends

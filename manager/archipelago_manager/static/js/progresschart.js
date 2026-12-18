@@ -164,7 +164,8 @@ export function progressSection(data, { mine = new Set(), cleanup, table = true 
       shown.map(({ p, pct, checked }) => h("div", { class: "row-line" },
         lineKey(p),
         h("span", { class: "value" }, `${Math.round(pct)}%`),
-        h("span", { class: "name" }, p.name, ` · ${checked}/${p.total}`, p.goal_at && p.goal_at <= at ? [" · ", t("goal")] : null))),
+        h("span", { class: "name" }, p.name, ` · ${checked}/${p.total}`, p.goal_at && p.goal_at <= at ? [" · ", t("goal")]
+          : p.released_at && p.released_at <= at ? [" · ", t("released")] : null))),
       rows.length > shown.length ? h("div", { class: "name" }, t("…and {n} more", { n: rows.length - shown.length })) : null);
     tip.hidden = false;
     const left = x(at);
@@ -213,7 +214,8 @@ export function progressSection(data, { mine = new Set(), cleanup, table = true 
     table ? standings(data, players, known, start) : null);
 }
 
-// Who reached their goal first, then who got furthest
+// Who reached their goal first, then who got furthest. Players who released their items instead are done too, without
+// a place: they come after those who reached their goal.
 function standings(data, players, known, start) {
   const rows = data.slots.map((s) => {
     const p = players.find((q) => q.slot === s.slot);
@@ -221,6 +223,7 @@ function standings(data, players, known, start) {
     return { ...s, checked, pct: s.total ? checked / s.total : 0, line: p };
   }).sort((a, b) => (a.goal_at == null) - (b.goal_at == null) || (a.goal_at ?? 0) - (b.goal_at ?? 0) || b.pct - a.pct);
   const goal = (s) => {
+    if (s.goal_at == null && s.released_at != null) return [t("Released"), h("div", { class: "muted small" }, fmtDate(s.released_at))];
     if (s.goal_at == null) return h("span", { class: "muted" }, "—");
     if (!known(s.goal_at)) return h("span", { class: "muted" }, t("before recording began"));
     if (data.race_start != null && s.goal_at >= data.race_start) {
@@ -242,7 +245,7 @@ function standings(data, players, known, start) {
 // One line about when the game was played
 export function playedText(data) {
   const begun = data.race_start ?? data.play_started_at;
-  const lastGoal = Math.max(...data.slots.map((s) => s.goal_at ?? 0));
+  const lastGoal = Math.max(...data.slots.map((s) => s.goal_at ?? s.released_at ?? 0));
   if (data.finished_at && data.race_start != null && lastGoal >= data.race_start) {
     return t("Race finished {date}, the last player after {time}", { date: fmtDate(lastGoal), time: raceTime(lastGoal - data.race_start) });
   }

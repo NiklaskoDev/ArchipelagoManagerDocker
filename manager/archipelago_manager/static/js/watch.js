@@ -17,6 +17,8 @@ let data = null;
 let offset = 0;  // the server's clock minus this one's, so the race clock agrees with the server
 const now = () => Date.now() / 1000 + offset;
 
+const isDone = (p) => p.goal_at != null || p.released_at != null;  // reached their goal, or released their items
+
 // Who reached their goal first, then who got furthest, as in the standings of the game page
 function ranked(players) {
   const pct = (p) => (p.total ? p.checked / p.total : 0);
@@ -36,11 +38,12 @@ function clockText() {
   return null;
 }
 
-// What a player's row says at its end: their race time or goal, else how far they got
+// What a player's row says at its end: their race time or goal, that they released their items, else how far they got
 function result(p) {
   if (p.goal_at != null) {
     return raceStart() != null && p.goal_at >= raceStart() ? raceTime(p.goal_at - raceStart()) : t("Goal");
   }
+  if (p.released_at != null) return t("Released");
   return p.total ? `${Math.floor((100 * p.checked) / p.total)}%` : "—";
 }
 
@@ -62,11 +65,11 @@ const tagOf = (p) => (p.goal_at == null ? TAGS[p.player_status] : null);
 function drawOverlay() {
   clear(root).append(h("div", { class: "ov" },
     h("div", { class: "ov-head" }, h("span", { class: "ov-name" }, data.name), h("span", { class: "ov-clock" }, clockLabel, clockValue)),
-    ranked(data.players).map((p, i) => h("div", { class: `ov-row${p.goal_at != null ? " done" : ""}` },
+    ranked(data.players).map((p, i) => h("div", { class: `ov-row${isDone(p) ? " done" : ""}` },
       h("span", { class: "ov-rank" }, p.goal_at != null ? String(i + 1) : ""),
-      h("span", { class: "ov-player" }, h("span", { class: `dot ${p.status === "online" || p.status === "goal" ? "ok" : ""}` }), h("span", { class: "ov-player-name" }, p.name),
+      h("span", { class: "ov-player" }, h("span", { class: `dot ${p.status !== "offline" ? "ok" : ""}` }), h("span", { class: "ov-player-name" }, p.name),
         tagOf(p) ? h("span", { class: `ov-tag ${p.player_status}`, title: SAID[p.player_status][1]() }, tagOf(p)) : null),
-      h("div", { class: "progress" }, h("div", { class: `bar ${p.goal_at != null ? "done" : ""}`, style: { width: `${p.total ? Math.min(100, (100 * p.checked) / p.total) : 0}%` } })),
+      h("div", { class: "progress" }, h("div", { class: `bar ${isDone(p) ? "done" : ""}`, style: { width: `${p.total ? Math.min(100, (100 * p.checked) / p.total) : 0}%` } })),
       h("span", { class: "ov-value" }, result(p))))));
   tick();
 }
@@ -82,6 +85,7 @@ let chartSignature = "", chartStops = [];
 
 function statusCell(p) {
   if (p.goal_at != null) return badge(t("Goal complete"), "ok");
+  if (p.released_at != null) return badge(t("Released"), "ok");
   const said = SAID[p.player_status];
   return h("span", { class: "row", style: { gap: "8px" } },
     h("span", { class: "status-line" }, h("span", { class: `dot ${p.status === "online" ? "ok" : ""}` }), p.status === "online" ? t("Online") : t("Offline")),
@@ -109,7 +113,7 @@ function drawPage() {
         h("td", {}, p.game),
         h("td", {}, progressBar(p.checked, p.total, { compact: true, labelChars })),
         h("td", {}, statusCell(p)),
-        h("td", { class: "mono" }, p.goal_at != null ? result(p) : h("span", { class: "muted" }, "—"))))))));
+        h("td", { class: "mono" }, isDone(p) ? result(p) : h("span", { class: "muted" }, "—"))))))));
   drawChart();
 }
 

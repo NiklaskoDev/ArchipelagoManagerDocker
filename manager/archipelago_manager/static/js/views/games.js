@@ -30,7 +30,7 @@ export default async function render({ root, cleanup, isCurrent }) {
         done: (n) => plural(n, "{n} game stopped", "{n} games stopped") },
       { label: t("Move to the archive"), icon: "package", run: (g) => post(`/api/games/${g.id}/archive`, { archived: true }),
         confirm: (n) => ({ title: plural(n, "Move {n} game to the archive?", "Move {n} games to the archive?"), confirmText: t("Move to the archive"),
-          text: t("Their servers are stopped. A game where not every player reached their goal is listed as aborted, and can be taken back out later.") }),
+          text: t("Their servers are stopped. A game where not every player reached their goal or released their items is listed as aborted, and can be taken back out later.") }),
         done: (n) => plural(n, "{n} game moved to the archive", "{n} games moved to the archive") },
       { label: t("Delete"), icon: "trash", danger: true, run: (g) => del(`/api/games/${g.id}`),
         confirm: (n) => ({ title: plural(n, "Delete {n} game?", "Delete {n} games?"), confirmText: t("Delete"),
