@@ -142,6 +142,20 @@ def received_times(game_id: int, receiver: str) -> dict[tuple[str, str], float]:
     return sent.get(receiver, {})
 
 
+def releases(game_id: int) -> list[tuple[str, float]]:
+    """Every release in the feed's files, oldest first: who (as the server's log names them) and when."""
+    found = []
+    path = _path(game_id)
+    for part in (path.with_suffix(".jsonl.1"), path):  # the older file first
+        with contextlib.suppress(OSError), open(part, encoding="utf-8") as f:
+            for line in f:
+                if '"kind": "release"' in line:
+                    with contextlib.suppress(ValueError, KeyError, TypeError):
+                        entry = json.loads(line)
+                        found.append((str(entry["player"]), float(entry["at"])))
+    return found
+
+
 def forget(game_id: int) -> None:
     _FEEDS.pop(game_id, None)
     _SENT.pop(game_id, None)

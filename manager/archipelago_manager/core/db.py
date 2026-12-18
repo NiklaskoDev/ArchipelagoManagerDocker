@@ -15,7 +15,7 @@ from .config import CONFIG
 
 log = logging.getLogger(__name__)
 
-SCHEMA_VERSION = 24
+SCHEMA_VERSION = 25
 
 # Added in schema version 3
 _SIGNUPS = """
@@ -376,6 +376,7 @@ CREATE TABLE game_slots (
     user_id   INTEGER REFERENCES users(id) ON DELETE SET NULL,
     goal_at   REAL,
     goal_logged_at REAL,
+    released_at    REAL,
     player_status  TEXT,
     status_note    TEXT,
     status_at      REAL,
@@ -484,6 +485,8 @@ MIGRATIONS: dict[int, str] = {
     22: _INVITES,
     23: _FRIENDS,
     24: _PUSH,
+    # when a player released the rest of their items without reaching their goal (history.note_release): done all the same
+    25: "ALTER TABLE game_slots ADD COLUMN released_at REAL;",
 }
 
 

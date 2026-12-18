@@ -229,8 +229,9 @@ class RoomManager:
         self.rooms: dict[int, Room] = {}
         self.closing = False
         self._progress: dict[int, tuple[tuple[float, int], dict]] = {}
-        # Per game, what the last look at the save showed: the slots that had reached their goal, and the checked
-        # locations per slot. Notifications are about the difference to the next look.
+        # Per game, what the last look at the save showed: the slots that were done (had reached their goal, or
+        # released their items), and the checked locations per slot. Notifications are about the difference to the
+        # next look.
         self._seen: dict[int, tuple[set[int], dict[int, set[int]]]] = {}
         # Per game, the reading of the save last written to the history (history.py): only a new one can change it
         self._recorded: dict[int, dict] = {}
@@ -430,6 +431,8 @@ class RoomManager:
             if goal := _GOAL_LINE.search(line):
                 history.note_goal(room.game_id, goal.group(1), time.time())
             entry = activity.note(room.game_id, line)
+            if entry and entry["kind"] == "release":
+                history.note_release(room.game_id, entry["player"], entry["at"])
             if entry and entry["kind"] in ("join", "part") and room.proc is proc:
                 room.clients = max(0, room.clients + (1 if entry["kind"] == "join" else -1))
                 room.idle_since = time.time()
@@ -733,7 +736,8 @@ class RoomManager:
             return None
         state = {"slots": {int(k): v for k, v in result["slots"].items()},
                  "hints": [tuple(h) for h in result.get("hints", [])],
-                 "checks": {int(k): set(v) for k, v in result.get("checks", {}).items()}}
+                 "checks": {int(k): set(v) for k, v in result.get("checks", {}).items()},
+                 "saved_at": stat.st_mtime}
         self._progress[game_id] = (key, state)
         return state
 
@@ -882,14 +886,16 @@ class RoomManager:
                     log.exception("Checking the progress of game %s failed", game_id)
 
     @staticmethod
-    def _summary(state: dict) -> tuple[set[int], dict[int, set[int]]]:
-        return {slot for slot, p in state["slots"].items() if p.get("status") == STATUS_GOAL}, state["checks"]
+    def _summary(game_id: int, state: dict) -> tuple[set[int], dict[int, set[int]]]:
+        released = {r["slot"] for r in db.query("SELECT slot FROM game_slots WHERE game_id = ? AND type = 1 "
+                                                "AND released_at IS NOT NULL", (game_id,))}
+        return _goals(state) | released, state["checks"]
 
     async def _note_progress(self, game_id: int) -> None:
         state = await self._read_save(game_id)
         if state is not None and game_id not in self._seen:
-            self._seen[game_id] = self._summary(state)
             self._record(game_id, state)
+            self._seen[game_id] = self._summary(game_id, state)
 
     def _record(self, game_id: int, state: dict) -> None:
         # a save that did not change is read from the cache as the same object
@@ -899,7 +905,7 @@ class RoomManager:
 
     async def catch_up_history(self) -> None:
         """Notes where games stand that have a save but no history yet: from before the manager kept one, or uploaded
-        with progress. Finished ones go to the archive."""
+        with progress, and the releases from before the manager noted them. Finished ones go to the archive."""
         for row in db.query("SELECT id FROM games g WHERE NOT EXISTS "
                             "(SELECT 1 FROM game_progress p WHERE p.game_id = g.id) ORDER BY id"):
             if not gamepaths.save_path(row["id"]).is_file():
@@ -910,6 +916,10 @@ class RoomManager:
                     self._record(row["id"], state)
             except Exception:  # noqa: BLE001 - one broken save must not stop the others
                 log.exception("Reading the progress of game %s failed", row["id"])
+        try:
+            history.catch_up_releases()
+        except Exception:  # noqa: BLE001 - the manager works without it
+            log.exception("Looking for earlier releases failed")
 
     async def _check_progress(self, game_id: int) -> None:
         state = await self._read_save(game_id)
@@ -917,14 +927,14 @@ class RoomManager:
             return
         self._record(game_id, state)
         seen = self._seen.get(game_id)
-        self._seen[game_id] = self._summary(state)
+        self._seen[game_id] = self._summary(game_id, state)
         if seen is None:  # the first look is the starting point: what came before was announced back then
             return
         game = db.query_one("SELECT name FROM games WHERE id = ?", (game_id,))
         if not game:
             return
         await self._announce_found_hints(game_id, game["name"], state, seen[1])
-        self._announce_goals(game_id, game["name"], self._seen[game_id][0], seen[0])
+        self._announce_goals(game_id, game["name"], _goals(state), self._seen[game_id][0], seen[0])
 
     async def _announce_found_hints(self, game_id: int, game_name: str, state: dict,
                                     checked_before: dict[int, set[int]]) -> None:
@@ -994,12 +1004,14 @@ class RoomManager:
                                   [items[receiving, h[3]] for h in hints], players.get(hints[0][1], "?"),
                                   locations[hints[0][1], hints[0][2]])
 
-    def _announce_goals(self, game_id: int, game_name: str, done: set[int], known: set[int]) -> None:
+    def _announce_goals(self, game_id: int, game_name: str, goals: set[int], done: set[int], known: set[int]) -> None:
+        """Announces the players who reached their goal since the last look (`known`: who was done then), and everyone
+        being done. A release is no news of its own: the activity shows it."""
         new = done - known
         if not new:
             return
         players = {r["slot"]: r for r in db.query(
-            "SELECT s.slot, s.name, s.game, s.goal_at, s.goal_logged_at, u.username FROM game_slots s "
+            "SELECT s.slot, s.name, s.game, s.goal_at, s.goal_logged_at, s.released_at, u.username FROM game_slots s "
             "LEFT JOIN users u ON u.id = s.user_id WHERE s.game_id = ? AND s.type = 1", (game_id,))}
         if not players:
             return
@@ -1009,7 +1021,7 @@ class RoomManager:
         race = game["start_at"] if game and game["start_at"] and game["start_stage"] == "started" else None
         finished = len(players.keys() & done)
         url = notify.link(f"/games/{game_id}")
-        for slot in sorted(new & players.keys()):
+        for slot in sorted(new & goals & players.keys()):
             p = players[slot]
             who = notify.md(p["name"]) + (f" ({notify.md(p['username'])})" if p["username"] else "")
             fields = [(notify.tr("Done"), notify.tr("{finished} of {total} players", finished=finished,
@@ -1023,14 +1035,25 @@ class RoomManager:
                         url=url, fields=fields, color="success", game_id=game_id)
         if players.keys() <= done and not players.keys() <= known:
             fields = None
-            last = max((history.goal_time(p) or 0) for p in players.values())
+            last = max((history.done_time(p) or 0) for p in players.values())
             if race and last >= race:
                 fields = [(notify.tr("Time"), notify.race_time(last - race), True)]
             elif game and game["play_started_at"] and game["finished_at"]:
                 fields = [(notify.tr("Time"), notify.duration(game["finished_at"] - game["play_started_at"]), True)]
-            notify.emit("player_goal", notify.tr("Everyone finished {game}!", game=game_name),
-                        notify.tr("All {n} players reached their goal. Congratulations!", n=len(players)), url=url,
-                        fields=fields, color="success", game_id=game_id)
+            reached = len(players.keys() & goals)
+            if reached == len(players):
+                title = notify.tr("Everyone finished {game}!", game=game_name)
+                text = notify.tr("All {n} players reached their goal. Congratulations!", n=len(players))
+            else:  # some released their items instead
+                title = notify.tr("Everyone is done with {game}", game=game_name)
+                text = notify.tr("{goals} of {n} players reached their goal, the others released their items.",
+                                 goals=reached, n=len(players))
+            notify.emit("player_goal", title, text, url=url, fields=fields, color="success", game_id=game_id)
+
+
+def _goals(state: dict) -> set[int]:
+    """The slots the save has at their goal."""
+    return {slot for slot, p in state["slots"].items() if p.get("status") == STATUS_GOAL}
 
 
 def _push_hints_found(game_id: int, game_name: str, owners: set[int], slot: str, names: list[str], finder: str,

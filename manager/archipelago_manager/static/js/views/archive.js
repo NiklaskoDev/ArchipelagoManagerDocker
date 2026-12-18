@@ -4,7 +4,8 @@ import { pageHeader, empty, chips, badge, gamesTabs, gameSelection } from "../co
 import { t, plural } from "../i18n.js";
 import { every } from "../live.js";
 
-// Games that are over: every player reached their goal ("finished"), or they were moved here before that ("aborted")
+// Games that are over: every player reached their goal or released their items ("finished"), or they were moved here
+// before that ("aborted")
 const OUTCOMES = [["all", () => t("All")], ["finished", () => t("Finished")], ["aborted", () => t("Aborted")]];
 
 export default async function render({ root, cleanup, isCurrent }) {
@@ -48,7 +49,7 @@ export default async function render({ root, cleanup, isCurrent }) {
       onclick: () => { shown = key; draw(); } }, `${label()} (${counts[key]})`)));
     if (!games.length) {
       clear(host).append(empty(t("Nothing in the archive yet"),
-        t("A game moves here by itself once every player has reached their goal. One that will not be played to the end can be moved here by hand: it is listed as aborted.")));
+        t("A game moves here by itself once every player has reached their goal or released their items. One that will not be played to the end can be moved here by hand: it is listed as aborted.")));
       return;
     }
     if (card.parentNode !== host) clear(host).append(card);
@@ -66,7 +67,9 @@ export default async function render({ root, cleanup, isCurrent }) {
           h("td", {}, g.outcome === "finished" ? badge(t("Finished"), "ok") : badge(t("Aborted"), "muted")),
           h("td", {}, fmtDate(g.finished_at)),
           h("td", {}, g.play_started_at ? fmtSpan(g.finished_at - g.play_started_at) : h("span", { class: "muted" }, "—")),
-          h("td", {}, `${g.goal_count} / ${g.player_count}`),
+          // players who released their items instead are done too
+          h("td", {}, `${g.goal_count} / ${g.player_count}`,
+            g.released_count ? h("div", { class: "muted small" }, t("Released: {n}", { n: g.released_count })) : null),
           h("td", { class: "worlds-cell" }, chips(g.games, g.missing_games, { limit: 6, open: openWorlds.has(g.id),
             onToggle: (open) => (open ? openWorlds.add(g.id) : openWorlds.delete(g.id)) })),
           h("td", { class: "actions" }, h("a", { class: "btn sm", href: `#/games/${g.id}` }, t("Results"))))))))

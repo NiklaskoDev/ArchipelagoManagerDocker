@@ -32,27 +32,27 @@ def _start(slot: sqlite3.Row) -> float | None:
 
 def _slots(user_id: int) -> list[sqlite3.Row]:
     """The person's player slots with their game, how far each got (the latest point of its history) and when it last
-    checked a location, and per game how many players it has and how many have not reached their goal."""
+    checked a location, and per game how many players it has and how many are not done (history.py)."""
     return db.query(
-        "SELECT s.game_id, s.slot, s.name, s.game, s.locations, s.goal_at, s.goal_logged_at, s.player_status, "
-        "s.status_note, g.name AS game_name, g.created_at, g.created_by, g.visibility, g.play_started_at, "
+        "SELECT s.game_id, s.slot, s.name, s.game, s.locations, s.goal_at, s.goal_logged_at, s.released_at, "
+        "s.player_status, s.status_note, g.name AS game_name, g.created_at, g.created_by, g.visibility, g.play_started_at, "
         "g.finished_at, g.start_at, g.start_stage, "
         "(SELECT p.checked FROM game_progress p WHERE p.game_id = s.game_id AND p.slot = s.slot "
         " ORDER BY p.at DESC LIMIT 1) AS checked, "
         "(SELECT MAX(p.at) FROM game_progress p WHERE p.game_id = s.game_id AND p.slot = s.slot) AS last_check, "
         "(SELECT COUNT(*) FROM game_slots o WHERE o.game_id = s.game_id AND o.type = 1) AS players, "
-        "(SELECT COUNT(*) FROM game_slots o WHERE o.game_id = s.game_id AND o.type = 1 AND o.goal_at IS NULL) "
-        " AS without_goal "
+        "(SELECT COUNT(*) FROM game_slots o WHERE o.game_id = s.game_id AND o.type = 1 AND o.goal_at IS NULL "
+        " AND o.released_at IS NULL) AS not_done "
         "FROM game_slots s JOIN games g ON g.id = s.game_id WHERE s.user_id = ? AND s.type = 1 "
         "ORDER BY s.game_id, s.slot", (user_id,))
 
 
 def _outcome(slot: sqlite3.Row) -> str:
-    """How the game of a slot stands: "playing", or in the archive "finished" (everyone reached their goal) or
-    "aborted" (as routes/games.py outcome)."""
+    """How the game of a slot stands: "playing", or in the archive "finished" (everyone reached their goal or released
+    their items) or "aborted" (as routes/games.py outcome)."""
     if slot["finished_at"] is None:
         return "playing"
-    return "finished" if slot["without_goal"] == 0 else "aborted"
+    return "finished" if slot["not_done"] == 0 else "aborted"
 
 
 def profile(person: sqlite3.Row, viewer: sqlite3.Row, can_see: Callable[[sqlite3.Row], bool]) -> dict:
@@ -97,7 +97,8 @@ def profile(person: sqlite3.Row, viewer: sqlite3.Row, can_see: Callable[[sqlite3
         said = next((r for r in rows if r["player_status"]), None) if first["finished_at"] is None else None
         recent.append({
             "id": first["game_id"], "name": first["game_name"], "outcome": _outcome(first), "players": first["players"],
-            "slots": [{"name": r["name"], "game": r["game"], "goal": r["goal_at"] is not None} for r in rows],
+            "slots": [{"name": r["name"], "game": r["game"], "goal": r["goal_at"] is not None,
+                       "released": r["goal_at"] is None and r["released_at"] is not None} for r in rows],
             "checked": sum(r["checked"] or 0 for r in rows), "locations": sum(r["locations"] for r in rows),
             "last_check": max((r["last_check"] for r in rows if r["last_check"]), default=None),
             "finished_at": first["finished_at"],

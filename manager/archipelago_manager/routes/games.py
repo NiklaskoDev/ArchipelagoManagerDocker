@@ -82,8 +82,8 @@ def can_archive(game: sqlite3.Row, user: sqlite3.Row) -> bool:
 
 
 def return_blocked(game: sqlite3.Row, players: list[sqlite3.Row]) -> str | None:
-    """Why a game in the archive cannot come back out of it, if it cannot: "finished" (every player reached their goal,
-    so there is nothing left to play) or "version" (the Archipelago version it runs on is not installed)."""
+    """Why a game in the archive cannot come back out of it, if it cannot: "finished" (every player is done, so there is
+    nothing left to play) or "version" (the Archipelago version it runs on is not installed)."""
     if game["finished_at"] is None:
         return None
     if outcome(game, players) == "finished":
@@ -94,10 +94,15 @@ def return_blocked(game: sqlite3.Row, players: list[sqlite3.Row]) -> str | None:
 
 
 def outcome(game: sqlite3.Row, players: list[sqlite3.Row]) -> str | None:
-    """How a game in the archive ended: "finished" when every player reached their goal, else "aborted"."""
+    """How a game in the archive ended: "finished" when every player was done (reached their goal, or released their
+    items: history.py), else "aborted"."""
     if game["finished_at"] is None:
         return None
-    return "finished" if players and all(s["goal_at"] is not None for s in players) else "aborted"
+    return "finished" if players and all(slot_done(s) for s in players) else "aborted"
+
+
+def slot_done(slot: sqlite3.Row) -> bool:
+    return slot["goal_at"] is not None or slot["released_at"] is not None
 
 
 def file_visible(f: sqlite3.Row, game: sqlite3.Row, user: sqlite3.Row) -> bool:
@@ -193,6 +198,8 @@ def game_summary(row: sqlite3.Row, slots: list[sqlite3.Row], user: sqlite3.Row, 
                   "open_minutes": row["start_open_minutes"], "countdown": bool(row["start_countdown"]),
                   "stage": row["start_stage"] or "planned"} if row["start_at"] else None,
         "goal_count": sum(1 for s in players if s["goal_at"] is not None),
+        # players who released their items without reaching their goal: done all the same
+        "released_count": sum(1 for s in players if s["goal_at"] is None and s["released_at"] is not None),
         # the link for spectators (spectate.py), if the game has one: it shows less than the game page does, so whoever
         # sees the game may pass it on (to viewers, or as the overlay in their stream)
         "spectate_token": row["spectate_token"],
@@ -211,9 +218,11 @@ def game_summary(row: sqlite3.Row, slots: list[sqlite3.Row], user: sqlite3.Row, 
     }
 
 
-def status_label(status: int, running: bool) -> str:
+def status_label(status: int, running: bool, released: bool = False) -> str:
     if status == STATUS_GOAL:
         return "goal"
+    if released:
+        return "released"
     return "online" if running and status in STATUS_ONLINE else "offline"
 
 
@@ -298,9 +307,10 @@ async def _detail(game_id: int, user: sqlite3.Row, request: Request) -> dict:
             "locations": s["locations"], "user_id": s["user_id"], "owner": s["owner"],
             "mine": s["user_id"] == user["id"],
             "claimable": may_claim and s["user_id"] is None and s["type"] == 1,
-            "checked": p.get("checked", 0), "hints_used": p.get("hints_used", 0), "goal_at": s["goal_at"],
+            "checked": p.get("checked", 0), "hints_used": p.get("hints_used", 0), "goal_at": history.goal_time(s),
             "last_activity": p.get("last_activity"),
-            "status": status_label(p.get("status", 0), running) if s["type"] == 1 else None,
+            "released_at": s["released_at"],
+            "status": status_label(p.get("status", 0), running, s["released_at"] is not None) if s["type"] == 1 else None,
             # what the player says about how they are doing (set_slot_status)
             "player_status": s["player_status"], "status_note": s["status_note"], "status_at": s["status_at"],
             "handover": handover_json(s, row, user, summary["my_slots"]),
@@ -507,7 +517,8 @@ async def archive_game(game_id: int, body: Archive, request: Request, user: sqli
         players = [s for s in _slots_for([game_id]).get(game_id, []) if s["type"] == 1]
         blocked = return_blocked(row, players)
         if blocked == "finished":
-            raise HTTPException(409, "Every player reached their goal in this game, so it stays in the archive")
+            raise HTTPException(409, "Every player in this game reached their goal or released their items, so it stays "
+                                     "in the archive")
         if blocked == "version":
             raise HTTPException(409, f"Archipelago {row['ap_version']} is not installed on this server")
         try:
@@ -1391,9 +1402,10 @@ async def watch_game(token: str) -> dict:
         p = progress.get(s["slot"], {})
         players.append({"slot": s["slot"], "name": s["name"], "game": s["game"], "checked": p.get("checked", 0),
                         "total": s["locations"], "goal_at": history.goal_time(s),
-                        "status": status_label(p.get("status", 0), running),
+                        "released_at": s["released_at"] if s["goal_at"] is None else None,
+                        "status": status_label(p.get("status", 0), running, s["released_at"] is not None),
                         # what the player says (stuck, on a break, ...), without their note
-                        "player_status": s["player_status"] if s["goal_at"] is None else None})
+                        "player_status": s["player_status"] if not slot_done(s) else None})
     series = history.series(game["id"])
     for slot in series["slots"]:
         slot.pop("owner", None)

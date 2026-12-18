@@ -78,7 +78,7 @@ export default async function render({ root, params, isCurrent, setTitle }) {
             h("td", {}, h("a", { href: `#/games/${g.id}`, class: "slot-name" }, g.name),
               h("div", { class: "muted small" }, plural(g.players, "{n} player", "{n} players"))),
             h("td", {}, g.slots.map((slot) => h("div", {}, slot.name, h("span", { class: "muted small" }, ` · ${slot.game}`),
-              slot.goal ? [" ", badge(t("goal"), "ok")] : null))),
+              slot.goal ? [" ", badge(t("goal"), "ok")] : slot.released ? [" ", badge(t("released"), "ok")] : null))),
             h("td", {}, progressBar(g.checked, g.locations, { compact: true, labelChars })),
             h("td", {}, OUTCOMES()[g.outcome], g.status ? h("div", { class: "muted small" }, statusText(g)) : null),
             h("td", { class: "muted" }, g.last_check ? fmtAgo(g.last_check) : "—"))))))

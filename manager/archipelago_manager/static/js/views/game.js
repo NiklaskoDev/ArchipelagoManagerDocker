@@ -19,6 +19,8 @@ const BACKUP_REASONS = () => ({ auto: t("automatic"), manual: t("made by hand"),
 const FILE_KINDS = () => ({ patch: t("patch"), spoiler: t("spoiler"), yaml: t("yaml"), other: t("other") });
 // what a player says about how they are doing (PUT /api/games/{id}/slots/{slot}/status)
 const SLOT_STATUSES = { playing: ["ok", () => t("Playing")], stuck: ["warn", () => t("Stuck")], away: ["muted", () => t("On a break")] };
+// A slot that reached its goal, or whose player released the rest of their items: nothing is left for them to do
+const isDone = (slot) => slot.status === "goal" || slot.status === "released";
 const STATUS_NOTE_LENGTH = 140;
 
 export default async function render({ root, params, cleanup, isCurrent, query, setTitle, setUnread }) {
@@ -253,14 +255,14 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
 
   // One of the viewer's slots: what they connect with, its files, how they are doing, and handing it on
   function mySlot(s) {
-    const said = s.player_status && s.status !== "goal" ? SLOT_STATUSES[s.player_status] : null;
+    const said = s.player_status && !isDone(s) ? SLOT_STATUSES[s.player_status] : null;
     return h("div", { class: "stack tight" },
       h("div", { class: "row" }, copyField(s.name), h("span", { class: "muted" }, s.game), canLaunch(game) ? launchButton(game, s) : null),
       s.type === 1 ? h("div", { class: "row" },
         s.files.map(fileButton),
         said ? h("span", { class: "slot-said", title: fmtDate(s.status_at) }, h("span", { class: `badge ${said[0]}` }, said[1]()),
           s.status_note ? h("span", { class: "small" }, ` ${s.status_note}`) : null) : null,
-        s.status !== "goal" ? h("button", { class: "btn sm ghost", type: "button", onclick: () => statusDialog(s) },
+        !isDone(s) ? h("button", { class: "btn sm ghost", type: "button", onclick: () => statusDialog(s) },
           s.player_status ? t("Change status") : t("Set status")) : null,
         s.handover ? null : h("button", { class: "btn sm ghost", type: "button", title: t("Let someone else play on from where you are"),
           onclick: () => handoverDialog(s) }, t("Hand over")),
@@ -305,15 +307,18 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
   function statusCell(slot) {
     if (slot.type === 2) return h("span", { class: "muted" }, t("Group"));
     if (slot.type !== 1) return h("span", { class: "muted" }, t("Spectator"));
-    const kind = { online: "ok", goal: "ok", offline: "muted" }[slot.status];
-    const label = { online: t("Online"), goal: t("Goal complete"), offline: slot.last_activity ? t("Seen {ago}", { ago: fmtAgo(slot.last_activity) }) : t("Offline") }[slot.status];
-    const said = slot.player_status && slot.status !== "goal" ? SLOT_STATUSES[slot.player_status] : null;
+    // released: the player gave the rest of their items away without reaching their goal, and is done all the same
+    const kind = { online: "ok", goal: "ok", released: "ok", offline: "muted" }[slot.status];
+    const label = { online: t("Online"), goal: t("Goal complete"), released: t("Released"),
+      offline: slot.last_activity ? t("Seen {ago}", { ago: fmtAgo(slot.last_activity) }) : t("Offline") }[slot.status];
+    const said = slot.player_status && !isDone(slot) ? SLOT_STATUSES[slot.player_status] : null;
+    const doneAt = slot.status === "goal" ? slot.goal_at : slot.status === "released" ? slot.released_at : null;
     const parts = [
       h("span", { class: "status-line" }, h("span", { class: `dot ${kind}` }), label),
-      slot.goal_at ? h("span", { class: "muted small" }, fmtDate(slot.goal_at)) : null,
+      doneAt ? h("span", { class: "muted small" }, fmtDate(doneAt)) : null,
       said ? h("span", { class: "slot-said", title: fmtDate(slot.status_at) }, h("span", { class: `badge ${said[0]}` }, said[1]()),
         slot.status_note ? h("span", { class: "small" }, ` ${slot.status_note}`) : null) : null];
-    if (slot.status === "goal" || !(slot.mine || manage)) return h("div", { class: "stack tight" }, parts);
+    if (isDone(slot) || !(slot.mine || manage)) return h("div", { class: "stack tight" }, parts);
     return h("button", { class: "status-edit", type: "button", onclick: () => statusDialog(slot),
       title: slot.mine ? t("Set your status") : t("Set the status of {slot}", { slot: slot.name }) },
       h("span", { class: "stack tight" }, parts, slot.mine && !said ? h("span", { class: "status-prompt small" }, t("Set status")) : null),
@@ -449,22 +454,22 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
   }
   every(30000, loadHistory, cleanup);
 
-  // Games finish by themselves when everyone reached their goal. Whoever runs one, and the player who generated it, can
-  // move it to the archive by hand: aborted, if not everyone got there.
+  // Games finish by themselves when everyone is done: reached their goal, or released their items. Whoever runs one, and
+  // the player who generated it, can move it to the archive by hand: aborted, if not everyone got there.
   function drawArchive() {
-    const aborting = !game.finished_at && game.goal_count < game.player_count;
+    const aborting = !game.finished_at && game.goal_count + game.released_count < game.player_count;
     clear(archiveHost).append(h("div", { class: "card row spread" },
       h("div", {}, h("strong", {}, game.finished_at ? t("In the archive since {date}", { date: fmtDate(game.finished_at) }) : t("Archive")),
         game.outcome ? [" ", game.outcome === "finished" ? badge(t("Finished"), "ok") : badge(t("Aborted"), "muted")] : null,
         h("div", { class: "muted small" }, game.finished_at
           ? t("Games that are over are listed in the archive. Taking a game back out does not change its progress.")
-          : t("A game moves to the archive by itself once every player has reached their goal. Move one there by hand when it will not be played to the end."))),
+          : t("A game moves to the archive by itself once every player has reached their goal or released their items. Move one there by hand when it will not be played to the end."))),
       // only an aborted game comes back, and only on an Archipelago version this server has (routes/games.py)
       game.return_blocked ? h("span", { class: "muted small" }, game.return_blocked === "finished"
-        ? t("Every player reached their goal, so it stays in the archive.")
+        ? t("Every player reached their goal or released their items, so it stays in the archive.")
         : t("Archipelago {version} is not installed on this server, so it cannot come back.", { version: game.ap_version }))
         : h("button", { class: "btn", type: "button", onclick: action(async () => {
-          if (aborting && !(await confirmDialog(t("Not every player has reached their goal, so it is listed as aborted. Its server is stopped; you can take the game back out later."),
+          if (aborting && !(await confirmDialog(t("Not every player has reached their goal or released their items, so it is listed as aborted. Its server is stopped; you can take the game back out later."),
             { title: t("Move this game to the archive?"), confirmText: t("Move to the archive") }))) return;
           applyGame(await post(`/api/games/${id}/archive`, { archived: !game.finished_at }));
         }) }, game.finished_at ? t("Back to the running games") : t("Move to the archive"))));
@@ -570,7 +575,7 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
         } },
         h("span", { class: "slot-option-text" }, h("span", { class: "slot-option-name" }, s.name, s.mine && tagMine ? [" ", badge(t("you"), "accent")] : null),
           h("span", { class: "muted small" }, s.game)),
-        h("span", { class: "menu-value" }, s.goal_at ? badge(t("Goal"), "ok")
+        h("span", { class: "menu-value" }, s.goal_at ? badge(t("Goal"), "ok") : s.released_at ? badge(t("Released"), "ok")
           : s.locations ? h("span", { title: t("Locations checked") }, `${s.checked}/${s.locations}`) : null),
         h("span", { class: "slot-option-check" }, on ? icon("check", 14) : null));
     };
@@ -860,7 +865,8 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
         plural(data.items.length, "{n} item received", "{n} items received"),
         plural(data.locations.length, "{checked} of {n} location checked", "{checked} of {n} locations checked", { checked }),
         plural(openHints, "{n} open hint", "{n} open hints"),
-      ].join(" · ")), data.goal ? [" · ", badge(t("Goal complete"), "ok")] : null);
+      ].join(" · ")), data.goal ? [" · ", badge(t("Goal complete"), "ok")]
+        : game.slots.find((s) => s.slot === current)?.released_at ? [" · ", badge(t("Released"), "ok")] : null);
       const labels = { items: t("Items ({n})", { n: data.items.length }),
         locations: t("Locations ({n})", { n: `${checked}/${data.locations.length}` }), hints: t("Hints ({n})", { n: data.hints.length }) };
       clear(tabs).append(["items", "locations", "hints"].map((key) => h("button", { class: "tab", type: "button", role: "tab",
@@ -918,7 +924,7 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
       t("Handy when you upload a seed and your friends should pick their own slot."));
     const notes = h("textarea", { class: "input", rows: 2, maxLength: 2000, placeholder: t("Only visible to whoever runs this game") }, game.notes ?? "");
     const shareSpoiler = checkbox(t("Share the spoiler log with the players when everyone has finished"), game.share_spoiler_when_done,
-      t("When every player has reached their goal (or you move the game to the archive), the spoiler log becomes visible to every player in the game."));
+      t("When every player has reached their goal or released their items (or you move the game to the archive), the spoiler log becomes visible to every player in the game."));
     const rules = serverOptionsForm(opts);
     // the Archipelago version the server runs on: the server's own, or one installed besides it
     const versionChoices = [["", t("This server's ({version})", { version: apVersions.default || "?" })],

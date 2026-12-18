@@ -96,6 +96,67 @@ def test_progress_is_recorded_and_finished_games_go_to_the_archive(admin, make_u
     admin.delete(f"/api/games/{gid}")
 
 
+def slot_of(game, name):
+    return next(s for s in game["slots"] if s["name"] == name)
+
+
+def test_a_player_who_released_their_items_is_done(admin, make_user, discord):
+    """A release (!release, or /release from the console) checks every location of the slot, but the save keeps no mark
+    of it: the server's log tells. A slot released is done, as one at its goal is."""
+    _ann_name, ann = make_user("ann")
+    gid, _job = make_game(admin, names=("Rel", "Goal"), owners={"Rel": ann})
+    admin.post(f"/api/games/{gid}/start")
+    port = wait_state(admin, gid, "running")["port"]
+    reach_goal(port, "Goal", "APQuest")
+    save_now(admin, gid)
+    wait_for(lambda: slot_of(admin.get(f"/api/games/{gid}").json(), "Goal")["goal_at"], timeout=60,
+             message="the goal")
+    r = admin.post(f"/api/games/{gid}/backups")  # from before the release
+    assert r.status_code == 200, r.text
+    before = next(b["name"] for b in r.json()["backups"] if b["reason"] == "manual")
+
+    # releasing the last one who was not done finishes the game, the moment the server says so
+    released_at = time.time()
+    assert admin.post(f"/api/games/{gid}/command", json={"command": "/release Rel"}).status_code == 200
+    game = wait_for(lambda: (g := admin.get(f"/api/games/{gid}").json())["finished_at"] and g, timeout=30,
+                    message="the release to finish the game")
+    rel = slot_of(game, "Rel")
+    assert rel["status"] == "released" and released_at - 1 <= rel["released_at"] <= time.time()
+    assert rel["goal_at"] is None and slot_of(game, "Goal")["status"] == "goal"
+    # the release that came with the goal (release "auto") is not one of its own
+    assert slot_of(game, "Goal")["released_at"] is None
+    assert game["outcome"] == "finished" and (game["goal_count"], game["released_count"]) == (1, 1)
+    assert game["return_blocked"] == "finished"
+    r = admin.post(f"/api/games/{gid}/archive", json={"archived": False})
+    assert r.status_code == 409 and "released their items" in r.json()["detail"]
+    h = history(ann, gid)
+    assert {s["name"]: (s["goal_at"] is not None, s["released_at"]) for s in h["slots"]} == {
+        "Goal": (True, None), "Rel": (False, rel["released_at"])}
+    # the spectators see it too
+    token = admin.post(f"/api/games/{gid}/spectate").json()["spectate"]["token"]
+    watched = {p["name"]: p for p in admin.get(f"/api/watch/{token}").json()["players"]}
+    assert watched["Rel"]["status"] == "released" and watched["Rel"]["released_at"] == rel["released_at"]
+    # and Discord: not every player reached their goal, but everyone is done
+    save_now(admin, gid)
+    done = discord.wait_for("Everyone is done with")
+    assert done["description"] == "1 of 2 players reached their goal, the others released their items."
+    assert "Rel reached their goal" not in discord.titles()
+
+    # a backup from before the release brings the slot back into play once the server has its save
+    admin.post(f"/api/games/{gid}/stop")
+    wait_state(admin, gid, "stopped")
+    time.sleep(max(0.0, rel["released_at"] + 6 - time.time()))
+    assert admin.post(f"/api/games/{gid}/backups/{before}/restore").status_code == 200
+    assert admin.patch(f"/api/games/{gid}", json={"finished": False}).json()["finished_at"] is None
+    admin.post(f"/api/games/{gid}/start")
+    wait_state(admin, gid, "running")
+    rel = wait_for(lambda: (s := slot_of(admin.get(f"/api/games/{gid}").json(), "Rel"))["released_at"] is None and s,
+                   timeout=60, message="the release to be undone")
+    assert rel["status"] != "released" and rel["checked"] < rel["locations"]
+    admin.post(f"/api/games/{gid}/stop")
+    admin.delete(f"/api/games/{gid}")
+
+
 def test_moving_a_game_to_the_archive_stops_it_and_an_aborted_one_comes_back(admin, make_user):
     _name, ann = make_user("ann")
     before = admin.get("/api/system").json()
@@ -161,5 +222,51 @@ def test_a_game_played_before_the_history_is_archived_at_the_next_start(tmp_path
                                                                for s in game["slots"]}
         assert all(s["checked"] == 25 for s in game["slots"])
         assert all(s["goal_at"] == h["recorded_from"] for s in h["slots"])
+    finally:
+        server.stop()
+
+
+def test_releases_from_before_the_update_are_found_in_the_activity(tmp_path):
+    """Slots released before the manager noted releases are marked at the next start, from the game's activity, and a
+    game everyone is done with goes to the archive."""
+    from conftest import Server
+    from helpers import upload_yaml, player_yaml, run_job
+    server = Server(tmp_path / "data", ap=True)
+    server.start()
+    try:
+        server.client().post("/api/auth/setup", json={"username": "admin", "password": "adminpass1",
+                                                      "code": server.setup_code()})
+        admin = server.client("admin", "adminpass1")
+        ids = [upload_yaml(admin, name, player_yaml(name)).json()["created"][0]["id"] for name in ("Gone", "Won")]
+        gid = run_job(admin, ids)["game_id"]
+        admin.post(f"/api/games/{gid}/start")
+        port = wait_state(admin, gid, "running")["port"]
+        reach_goal(port, "Won", "ChecksFinder")
+        admin.post(f"/api/games/{gid}/command", json={"command": "/release Gone"})
+        save_now(admin, gid)
+        wait_for(lambda: last_checked(history(admin, gid), "Gone") == 25, timeout=60, message="the release in the history")
+        released_at = slot_of(admin.get(f"/api/games/{gid}").json(), "Gone")["released_at"]
+        assert released_at is not None
+        admin.post(f"/api/games/{gid}/stop")
+        wait_state(admin, gid, "stopped")
+    finally:
+        server.stop()
+    # what the database of a manager that did not note releases looks like
+    conn = sqlite3.connect(tmp_path / "data" / "manager.sqlite3")
+    conn.execute("UPDATE game_slots SET released_at = NULL")
+    conn.execute("UPDATE games SET finished_at = NULL")
+    conn.commit()
+    conn.close()
+
+    server.start()
+    try:
+        admin = server.client("admin", "adminpass1")
+        game = wait_for(lambda: (g := admin.get(f"/api/games/{gid}").json())["finished_at"] and g, timeout=60,
+                        message="the catch-up")
+        assert slot_of(game, "Gone")["released_at"] == released_at and slot_of(game, "Gone")["status"] == "released"
+        assert slot_of(game, "Won")["released_at"] is None and game["outcome"] == "finished"
+        # finished when the last of them was done (a goal counts from the server's announcement, as in the history)
+        won = next(s for s in history(admin, gid)["slots"] if s["name"] == "Won")
+        assert game["finished_at"] == max(released_at, won["goal_at"])
     finally:
         server.stop()
