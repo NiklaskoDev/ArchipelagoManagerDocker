@@ -64,6 +64,7 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
             ? h("a", { class: "btn sm", href: `#/generate?from=${game.job_id}` }, icon("restart", 14), t("Generate again")) : null)),
       startBanner(),
       waitingBanner(),
+      heldBanners(),
       offersBanner(),
       game.state === "crashed" ? banner("error", icon("alert", 18), h("div", { class: "grow" },
         h("strong", {}, t("The server stopped unexpectedly.")), " ", game.error ? tServer(game.error) : t("See the console for details."))) : null,
@@ -113,6 +114,59 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
         h("button", { class: "btn sm", type: "button", onclick: () => statusDialog(slot) }, t("Set status")),
         slot.handover ? null : h("button", { class: "btn sm", type: "button", onclick: () => handoverDialog(slot) }, t("Hand over"))) : null);
     });
+  }
+
+  // Players at their goal whose worlds still hold items of players who play on: the server's release mode leaves them
+  // there until the player releases them (holding.py). The player sees it about their own slots, the others about the
+  // slots that hold some of theirs; whoever runs the game can release them on the player's behalf.
+  function heldBanners() {
+    const mine = game.slots.filter((s) => s.mine && s.held);
+    const theirs = game.slots.filter((s) => !s.mine && s.held_for_me);
+    if (!mine.length && !theirs.length) return null;
+    return h("div", { class: "stack tight page-banner" },
+      mine.map((s) => banner("warn", icon("package", 18), h("div", { class: "grow" },
+        h("div", {}, plural(s.held, "You reached your goal with {slot}, but an item of a player who plays on is still in your world.",
+          "You reached your goal with {slot}, but {n} items of players who play on are still in your world.", { slot: s.name })),
+        h("div", { class: "muted small" }, game.players_can_release
+          ? t("Release them, so they reach their players without anyone checking your locations.")
+          : t("On this server only whoever runs the game can send them out."))),
+      game.players_can_release ? releaseMineButton(s) : manage ? releaseForButton(s) : null)),
+      theirs.map((s) => banner("info", icon("package", 18), h("div", { class: "grow" },
+        h("div", {}, plural(s.held_for_me, "{slot} reached their goal, but an item of yours is still in their world.",
+          "{slot} reached their goal, but {n} of your items are still in their world.", { slot: s.name })),
+        h("div", { class: "muted small" }, game.players_can_release
+          ? t("They are reminded to release them.")
+          : t("On this server only whoever runs the game can send them out."))),
+      manage ? releaseForButton(s) : null)));
+  }
+
+  // !release for the viewer's own slot, through their text client connection (slot_action), as the tracker offers it
+  function releaseMineButton(slot) {
+    const running = game.state === "running";
+    return h("button", { class: "btn sm", type: "button", disabled: !running,
+      title: running ? t("Sends the items still in your world to their players (!release)") : t("Start the server first"),
+      onclick: action(async () => {
+        if (!(await confirmDialog(t("Every item still in your world goes to the player it belongs to, as if you had checked all your locations. This cannot be undone."),
+          { title: t("Release your items?"), confirmText: t("Release my items"), danger: true }))) return;
+        const result = await post(`/api/games/${id}/slots/${slot.slot}/action`, { action: "release" });
+        toast(result.done ? t("Released: your remaining items are on their way to their players.") : tServer(result.message),
+          result.done ? "success" : "error", result.done ? 4500 : 8000);
+        if (result.done) setTimeout(refresh, 2500);  // the server saves right away
+      }) }, t("Release my items"));
+  }
+
+  // /release on the server's console, for whoever runs the game (release_items)
+  function releaseForButton(slot) {
+    const running = game.state === "running";
+    return h("button", { class: "btn sm", type: "button", disabled: !running,
+      title: running ? t("Sends the items still in the world of {slot} to their players (/release)", { slot: slot.name }) : t("Start the server first"),
+      onclick: action(async () => {
+        if (!(await confirmDialog(t("Every item still in the world of {slot} goes to the player it belongs to, as if all its locations were checked. This cannot be undone.", { slot: slot.name }),
+          { title: t("Release the items of {slot}?", { slot: slot.name }), confirmText: t("Release for them"), danger: true }))) return;
+        await post(`/api/games/${id}/slots/${slot.slot}/release-items`);
+        toast(t("The server releases the items of {slot}.", { slot: slot.name }), "success");
+        setTimeout(refresh, 2500);
+      }) }, t("Release for them"));
   }
 
   // Slots their players hand over to this user, or to whoever takes them
@@ -317,7 +371,10 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
       h("span", { class: "status-line" }, h("span", { class: `dot ${kind}` }), label),
       doneAt ? h("span", { class: "muted small" }, fmtDate(doneAt)) : null,
       said ? h("span", { class: "slot-said", title: fmtDate(slot.status_at) }, h("span", { class: `badge ${said[0]}` }, said[1]()),
-        slot.status_note ? h("span", { class: "small" }, ` ${slot.status_note}`) : null) : null];
+        slot.status_note ? h("span", { class: "small" }, ` ${slot.status_note}`) : null) : null,
+      // at their goal, with items of players who play on still in their world (heldBanners)
+      slot.held ? h("span", { class: "muted small" }, plural(slot.held, "still holds {n} item for others", "still holds {n} items for others")) : null,
+      slot.held && manage ? h("span", {}, releaseForButton(slot)) : null];
     if (isDone(slot) || !(slot.mine || manage)) return h("div", { class: "stack tight" }, parts);
     return h("button", { class: "status-edit", type: "button", onclick: () => statusDialog(slot),
       title: slot.mine ? t("Set your status") : t("Set the status of {slot}", { slot: slot.name }) },
@@ -451,7 +508,7 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
     return JSON.stringify([game.state, game.error, game.slots, game.progress, game.password, game.address, game.tls, game.missing_games, game.my_slots,
       game.finished_at, game.start, game.sleep_minutes, game.offered_slots, game.return_blocked,
       game.connected,  // Stop and Restart wait until nobody is connected
-      game.spectate_token]);
+      game.spectate_token, game.players_can_release]);
   }
   function drawLive() {
     drawnSignature = signature();
