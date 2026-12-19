@@ -53,6 +53,69 @@ export function chips(names, missing = [], { limit = 0, open = false, onToggle =
   return host;
 }
 
+// YAMLs by game, as on the generate page and the YAMLs page: only the games there are YAMLs for, by name, and a YAML of
+// several games (several players, or weights over games) in a group of its own at the end. [[game, yamls], …]
+export const SEVERAL_GAMES = "";
+const groupOf = (c) => (c.games.length === 1 ? c.games[0] : SEVERAL_GAMES);
+export function byGame(configs) {
+  const groups = new Map();
+  for (const c of configs) {
+    const game = groupOf(c);
+    if (!groups.has(game)) groups.set(game, []);
+    groups.get(game).push(c);
+  }
+  return [...groups].sort(([a], [b]) => (a === SEVERAL_GAMES) - (b === SEVERAL_GAMES) || a.localeCompare(b));
+}
+
+// A list of YAMLs (views/configs.js) in a group for each game that opens: open while a search is under way, when it is
+// the only one, or when the viewer opened it, which this tab keeps (key), also after editing a YAML. draw() takes the
+// YAMLs, whether they are found by a search, the table's headers ([text, width]: the same in every group, so that the
+// groups' columns line up) and its rows; a row gets `several` in the group of YAMLs of several games, which names them.
+// `allButton` opens or closes every group.
+export function gameGroups(key) {
+  let opened;
+  try { opened = new Set(JSON.parse(sessionStorage.getItem(key) || "[]")); } catch { opened = new Set(); }
+  const remember = () => { try { sessionStorage.setItem(key, JSON.stringify([...opened])); } catch { /* for this page only */ } };
+  const host = h("div");
+  const allButton = h("button", { class: "btn sm ghost", type: "button", hidden: true });
+  let groups = [];
+  const syncButton = () => {
+    allButton.hidden = groups.length < 2;
+    setText(allButton, groups.every((g) => g.open) ? t("Collapse all") : t("Expand all"));
+  };
+  allButton.onclick = () => {
+    const open = !groups.every((g) => g.open);
+    for (const g of groups) g.open = open;
+  };
+  function draw(configs, { filtering = false, head, row, none }) {
+    const games = byGame(configs);
+    groups = games.map(([game, list]) => {
+      const several = game === SEVERAL_GAMES;
+      const missing = !several && list.some((c) => c.missing_games.includes(game));
+      const group = h("details", { class: "config-group", open: filtering || games.length === 1 || opened.has(game) },
+        h("summary", {}, h("span", { class: "grow" }, several ? t("Several games") : chips([game], missing ? [game] : [])),
+          h("span", { class: "muted small" }, plural(list.length, "{n} YAML", "{n} YAMLs"))),
+        h("div", { class: "table-wrap" }, h("table", { class: "table" },
+          h("thead", {}, h("tr", {}, head.map(([text, width]) => h("th", width ? { style: { width } } : {}, text)))),
+          h("tbody", {}, list.map((c) => row(c, several))))));
+      group.addEventListener("toggle", () => {
+        // what a search opens, or the only group, is not the viewer's choice
+        if (!filtering && games.length > 1) {
+          if (group.open) opened.add(game); else opened.delete(game);
+          remember();
+        }
+        syncButton();
+      });
+      return group;
+    });
+    clear(host).append(groups.length ? groups : none);
+    syncButton();
+  }
+  // the groups of YAMLs just added, so they are in sight
+  const open = (added) => { for (const c of added) opened.add(groupOf(c)); remember(); };
+  return { host, allButton, draw, open };
+}
+
 // A button that opens a menu below it. A click elsewhere, a link in it or Escape closes it; the arrow keys move between
 // its entries (.menu-item). `onOpen` fills or focuses the menu as it opens. Returns both in a wrapper, with close().
 // The menu is fixed to the screen, so a card or a table that scrolls sideways doesn't cut it off: it hangs from the

@@ -1,7 +1,7 @@
 import { h, clear, icon, toast, action, fmtAgo, fmtDuration, setText } from "../util.js";
 import { api, get, isAdmin, isOrganizer, state } from "../api.js";
 import { pageHeader, chips, banner, badge, field, checkbox, select, jobBadge, missingGamesPanel, missingRomsPanel, promptMissingGames, empty, apVersionField,
-  presetBar, gameSettingsSection } from "../components.js";
+  presetBar, gameSettingsSection, byGame, SEVERAL_GAMES as SEVERAL } from "../components.js";
 import { t, tServer, plural } from "../i18n.js";
 import { every } from "../live.js";
 
@@ -52,11 +52,8 @@ export default async function render({ root, cleanup, isCurrent, query }) {
     drawRows();
     updateSelection();
   }
-  // The configs by game, each game a group that opens: only the games there are configs for. A group with chosen configs
-  // or ones the filter found is open; a config of several games (several players, or weights over games) is in a group
-  // of its own at the end.
-  const SEVERAL = "";
-  const groupOf = (c) => (c.games.length === 1 ? c.games[0] : SEVERAL);
+  // The configs by game (byGame), each game a group that opens. A group with chosen configs or ones the filter found is
+  // open.
   // whose config it is: everyone's for an administrator; for a player, once a friend's config is among theirs
   const me = state.user.id;
   // An administrator can leave out everyone else's configs (kept in this browser). Ones already chosen stay in the list,
@@ -79,16 +76,9 @@ export default async function render({ root, cleanup, isCurrent, query }) {
     const q = filter.value.trim().toLowerCase();
     boxes.clear();
     groupSyncs.length = 0;
-    const groups = new Map();
-    for (const c of configs) {
-      if (!listed(c)) continue;
-      const hay = `${c.name} ${c.owner ?? ""} ${c.player_names.join(" ")} ${c.games.join(" ")}`.toLowerCase();
-      if (q && !hay.includes(q)) continue;
-      if (!groups.has(groupOf(c))) groups.set(groupOf(c), []);
-      groups.get(groupOf(c)).push(c);
-    }
-    const games = [...groups.keys()].sort((a, b) => (a === SEVERAL) - (b === SEVERAL) || a.localeCompare(b));
-    clear(groupsHost).append(games.length ? games.map((game) => configGroup(game, groups.get(game), !!q))
+    const games = byGame(configs.filter((c) => listed(c)
+      && (!q || `${c.name} ${c.owner ?? ""} ${c.player_names.join(" ")} ${c.games.join(" ")}`.toLowerCase().includes(q))));
+    clear(groupsHost).append(games.length ? games.map(([game, list]) => configGroup(game, list, !!q))
       : h("p", { class: "muted list-none" }, !q && !configs.some(listed)
         ? t("You have no YAMLs of your own. Tick “Show everyone's YAMLs” to choose from the others'.") : t("Nothing matches.")));
   }

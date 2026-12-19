@@ -1488,6 +1488,8 @@
   "Dark": "Sombre",
   "Search by file, player name or game…": "Rechercher par fichier, nom de joueur ou jeu…",
   "Search YAMLs": "Rechercher dans les YAML",
+  "Search by file, player name, game or who shares it…": "Rechercher par fichier, nom de joueur, jeu ou qui le partage…",
+  "Search shared YAMLs": "Rechercher dans les YAML partagés",
   "Search the games": "Rechercher dans les parties",
   "Archipelago is reading the file…": "Archipelago lit le fichier…",
   "Archipelago read the file the way the generator does, with every value a weight can pick and every game the file can roll. Nothing was generated, though: whether the items can be placed with these options only shows when a game is generated.": "Archipelago a lu le fichier comme le fait le générateur, avec chaque valeur qu'un poids peut choisir et chaque jeu que le fichier peut tirer au sort. Rien n'a été généré pour autant : on ne voit si les objets peuvent être placés avec ces options qu'en générant une partie.",

@@ -1488,6 +1488,8 @@
   "Dark": "Donker",
   "Search by file, player name or game…": "Zoeken op bestand, spelersnaam of spel…",
   "Search YAMLs": "YAML's doorzoeken",
+  "Search by file, player name, game or who shares it…": "Zoeken op bestand, spelersnaam, spel of wie het deelt…",
+  "Search shared YAMLs": "Gedeelde YAML's doorzoeken",
   "Search the games": "De spellen doorzoeken",
   "Archipelago is reading the file…": "Archipelago leest het bestand…",
   "Archipelago read the file the way the generator does, with every value a weight can pick and every game the file can roll. Nothing was generated, though: whether the items can be placed with these options only shows when a game is generated.": "Archipelago heeft het bestand gelezen zoals de generator dat doet, met elke waarde die een gewicht kan kiezen en elk spel dat het bestand kan gooien. Er is wel niets gegenereerd: of de items met deze opties geplaatst kunnen worden, blijkt pas als er een spel gegenereerd wordt.",
