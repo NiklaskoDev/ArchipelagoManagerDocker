@@ -178,7 +178,8 @@ with each other alone, and generate games with each other in (see *Generating yo
 **Profiles:** *My profile* in the user menu, *Profile* on a player card and the names on the **Friends** page open a
 player's profile: their games (ongoing, finished, aborted), goals reached, locations checked, their fastest goal and
 the average time to one (from the start of the game, or of the race), friends, games they generated and YAMLs, the
-worlds they play most, and their latest games with their slots, progress and status. Everyone signed in can open
+worlds they play most (each bar measured against the most played one, its solid part the slots that reached their
+goal), and their latest games with their slots, progress and status. Everyone signed in can open
 anyone's profile. The numbers count all of a player's games, but only the games you can open yourself are named or
 listed.
 
