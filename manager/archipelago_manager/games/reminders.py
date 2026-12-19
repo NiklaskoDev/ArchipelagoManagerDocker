@@ -9,6 +9,11 @@ it too. It comes again after as many days, at most MAX_REMINDERS times; playing 
 
 Players who reached their goal, said they are on a break or offer their slot to someone are not reminded, nor are the
 players of a finished game or of one nobody began to play.
+
+Players who reached their goal while items of players who play on are still in their world (holding.py: the server's
+release mode leaves them there until the player releases them) are reminded of that instead: an hour (a 24th of
+reminder_day_seconds) after their goal, then again after remind_days days, at most MAX_REMINDERS times. Not when only
+whoever runs the game may release them (release "disabled"); the game page tells them.
 """
 from __future__ import annotations
 
@@ -22,6 +27,7 @@ from ..core import db, settings as app_settings
 from .. import notify
 from ..notify import push
 from ..core.config import CONFIG
+from . import history, holding
 from .rooms import ROOMS
 
 log = logging.getLogger(__name__)
@@ -102,6 +108,53 @@ async def _remind(game: sqlite3.Row, slot: sqlite3.Row, since: float, now: float
               path=f"/games/{game['id']}", tag=f"inactive-{game['id']}-{slot['slot']}")
 
 
+async def _remind_release(game: sqlite3.Row, slot: sqlite3.Row, holds: dict[int, int], names: dict[int, str]) -> None:
+    held = sum(holds.values())
+    shown = sorted(holds.items(), key=lambda kv: (-kv[1], names.get(kv[0], "")))
+    lines = [notify.tr("{player}: {n}", player=notify.md(names.get(receiver, "?")), n=n) for receiver, n in shown[:LISTED]]
+    if len(shown) > LISTED:
+        lines.append(notify.tr("…and {n} more", n=len(shown) - LISTED))
+    text = notify.tr("{player} reached their goal in {game}, but {n} items of players who play on are still in their world."
+                     if held != 1 else
+                     "{player} reached their goal in {game}, but an item of a player who plays on is still in their world.",
+                     player=notify.md(slot["name"]), game=notify.md(game["name"]), n=held)
+    text += " " + notify.tr("They can send them out with “Release my items” on the game page.")
+    notify.emit("player_inactive", notify.tr("Reminder for {player}", player=slot["name"]), text,
+                url=notify.link(f"/games/{game['id']}"), fields=[(notify.tr("Items of others in their world"), "\n".join(lines))],
+                color="warning", ping="player_inactive", ping_users={slot["user_id"]}, game_id=game["id"])
+    push.send("player_inactive", {slot["user_id"]},
+              lambda language: notify.tr("Reminder for {player}", language=language, player=slot["name"]),
+              lambda language: notify.tr(
+                  "You reached your goal with {player} in {game}, but {n} items of others are still in your world. Release them on the game page."
+                  if held != 1 else
+                  "You reached your goal with {player} in {game}, but an item of someone else is still in your world. Release it on the game page.",
+                  language=language, player=slot["name"], game=game["name"], n=held),
+              path=f"/games/{game['id']}", tag=f"release-{game['id']}-{slot['slot']}")
+
+
+async def _check_releases(game: sqlite3.Row, slots: list[sqlite3.Row], names: dict[int, str], now: float,
+                          period: float) -> None:
+    """Reminds the players at their goal who still hold items of players who play on (see the module's docstring)."""
+    first = CONFIG.reminder_day_seconds / 24
+    due = [s for s in slots if s["user_id"] is not None and s["goal_at"] is not None
+           and s["release_reminders"] < MAX_REMINDERS
+           and now >= max(history.goal_time(s) + first, (s["release_reminded_at"] or 0) + period)]
+    if not due:
+        return
+    try:
+        state = await ROOMS.save_state(game["id"])
+    except apbridge.APBridgeError:
+        return
+    if not holding.player_can_release(holding.release_mode(game, state)):
+        return
+    holds = await holding.held(game, state)
+    for slot in due:
+        if holds.get(slot["slot"]):
+            db.execute("UPDATE game_slots SET release_reminded_at = ?, release_reminders = ? WHERE game_id = ? AND slot = ?",
+                       (now, slot["release_reminders"] + 1, game["id"], slot["slot"]))
+            await _remind_release(game, slot, holds[slot["slot"]], names)
+
+
 async def check(now: float | None = None) -> None:
     now = now or time.time()
     day = CONFIG.reminder_day_seconds
@@ -133,6 +186,7 @@ async def check(now: float | None = None) -> None:
             db.execute("UPDATE game_slots SET reminded_at = ?, reminders = ? WHERE game_id = ? AND slot = ?",
                        (now, count + 1, game["id"], slot["slot"]))
             await _remind(game, slot, since, now, names)
+        await _check_releases(game, slots, names, now, period)
 
 
 async def run_periodically() -> None:

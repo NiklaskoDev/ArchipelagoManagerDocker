@@ -163,4 +163,16 @@ MESSAGES = {
     "Enter your YAML within {time}.": "Envoyez votre YAML d'ici {time}.",
     "They close in {time}, and you have not entered yet.":
         "Elles ferment dans {time}, et vous ne vous êtes pas encore inscrit.",
+    # a player at their goal still holds items of players who play on (reminders.py)
+    "{player} reached their goal in {game}, but {n} items of players who play on are still in their world.":
+        "{player} a atteint son objectif dans {game}, mais {n} objets de joueurs qui continuent sont encore dans son monde.",
+    "{player} reached their goal in {game}, but an item of a player who plays on is still in their world.":
+        "{player} a atteint son objectif dans {game}, mais un objet d'un joueur qui continue est encore dans son monde.",
+    "They can send them out with “Release my items” on the game page.":
+        "Il peut les envoyer avec « Libérer mes objets » sur la page de la partie.",
+    "Items of others in their world": "Objets des autres dans son monde",
+    "You reached your goal with {player} in {game}, but {n} items of others are still in your world. Release them on the game page.":
+        "Vous avez atteint votre objectif avec {player} dans {game}, mais {n} objets d'autres joueurs sont encore dans votre monde. Libérez-les sur la page de la partie.",
+    "You reached your goal with {player} in {game}, but an item of someone else is still in your world. Release it on the game page.":
+        "Vous avez atteint votre objectif avec {player} dans {game}, mais un objet d'un autre joueur est encore dans votre monde. Libérez-le sur la page de la partie.",
 }
