@@ -81,6 +81,27 @@ export async function api(method, path, body, { raw = false } = {}) {
   return data;
 }
 
+// A file as the whole body of a POST, telling how much of it went (fetch cannot): for a backup of everything, which
+// can be large. Answers and errors as api() has them.
+export function upload(path, file, onProgress = () => {}) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", path);
+    xhr.setRequestHeader("X-Requested-With", "archipelago-manager");
+    xhr.upload.onprogress = (event) => { if (event.lengthComputable) onProgress(event.loaded / event.total); };
+    xhr.upload.onload = () => onProgress(1);
+    xhr.onerror = () => reject(new ApiError(t("Cannot reach the server. Check your connection."), 0));
+    xhr.onload = () => {
+      let data = xhr.responseText;
+      try { data = JSON.parse(data); } catch { /* not JSON: an error page on the way, such as a proxy's */ }
+      if (xhr.status >= 200 && xhr.status < 300) return resolve(data);
+      if (xhr.status === 401 && state.user) onUnauthorized();
+      reject(new ApiError(describe(data, t("Request failed ({status})", { status: xhr.status })), xhr.status, data));
+    };
+    xhr.send(file);
+  });
+}
+
 export const get = (path) => api("GET", path);
 export const post = (path, body) => api("POST", path, body ?? {});
 export const patch = (path, body) => api("PATCH", path, body);

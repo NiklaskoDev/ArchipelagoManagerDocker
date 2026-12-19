@@ -23,7 +23,7 @@ from . import __version__, notify
 from .notify import push
 from .archipelago import apbridge, sources, updates, versions
 from .core import audit, db
-from .games import reminders, schedule
+from .games import backups, reminders, schedule
 from .generation import signups
 from .core.config import CONFIG
 from .generation.jobs import GENERATION
@@ -36,6 +36,7 @@ from .routes import sources as source_routes
 from .core.security import CSRF_HEADER, CSRF_VALUE, SAFE_METHODS, bearer_token, token_for_request, user_for_request
 
 log = logging.getLogger("archipelago_manager")
+STARTED = time.time()  # tells a page waiting for a restart (a restore of everything) that it happened
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 # Python knows it only from 3.13 on; browsers read the web app manifest (static/manifest.webmanifest) by it
@@ -80,7 +81,10 @@ async def init_archipelago() -> None:
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    restored = backups.apply_restore()  # a backup of everything an admin put back, before the database opens
     db.init_db()
+    if restored:
+        audit.restored(restored)
     signups.count_slots()
     versions.reset()
     audit.prune()
@@ -134,6 +138,8 @@ class BodyLimit:
             return upload if admin else min(upload, self.PLAYER_APWORLD_LIMIT)
         if admin and path == "/api/roms":
             return upload  # base ROMs
+        if admin and path == "/api/system/restore":
+            return 1 << 50  # a backup of everything: only the free space limits it (routes/admin.py)
         if user["role"] in ("admin", "organizer") and (
                 path == "/api/games" or (path.startswith("/api/games/") and path.endswith("/files"))):
             return upload  # multiworld zips, extra files of a game (whose game it is, the route checks)
@@ -289,7 +295,7 @@ async def bridge_error(_request: Request, exc: apbridge.APBridgeError):
 
 @app.get("/api/health")
 def health() -> dict:
-    return {"ok": True, "version": __version__, "archipelago": apbridge.ap_version(),
+    return {"ok": True, "version": __version__, "started": STARTED, "archipelago": apbridge.ap_version(),
             # False until the list of installed games has been loaded (a few seconds after startup)
             "ready": apbridge.STATE.info is not None, "archipelago_error": apbridge.STATE.error}
 

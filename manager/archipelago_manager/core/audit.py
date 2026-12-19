@@ -58,6 +58,7 @@ ACTIONS: dict[tuple[str, str], str] = {
     ("POST", "/api/system/check-updates"): "system.check_updates",
     ("POST", "/api/system/reload-worlds"): "system.reload_worlds",
     ("POST", "/api/system/backup"): "system.backup",
+    ("POST", "/api/system/restore"): "system.restore",
     ("POST", "/api/ap-versions"): "system.version_install",
     ("POST", "/api/ap-versions/{version}/cancel"): "system.version_cancel",
     ("POST", "/api/tokens"): "token.add",
@@ -171,6 +172,14 @@ def record(user: sqlite3.Row, action: str, what: tuple | None = None, details: d
                "VALUES (?,?,?,?,?,?,?,?)",
                (time.time(), user["id"], user["username"], action, kind, ident, name,
                 json.dumps(details, ensure_ascii=False) if details else None))
+
+
+def restored(plan: dict) -> None:
+    """The restore of everything (backups.apply_restore), in the restored log: its request went to the log it replaced.
+    Done by whoever has the restoring admin's name in the backup, if anyone."""
+    user = db.query_one("SELECT id, username FROM users WHERE username = ?", (plan.get("by") or "",))
+    record(user or {"id": None, "username": plan.get("by") or "?"}, "system.restore", None,
+           {"file": plan.get("file") or "", "kept_in": plan.get("kept_in")})
 
 
 def entries(*, before: int | None = None, user_id: int | None = None, action: str | None = None,
