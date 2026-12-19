@@ -8,6 +8,7 @@ import { textClientSection } from "../textclient.js";
 import { activitySection } from "../feed.js";
 import { awaySummary } from "../away.js";
 import { progressSection, playedText } from "../progresschart.js";
+import { recapSection } from "../recap.js";
 import { sphereSection } from "../spheres.js";
 import { spoilerSection } from "../spoiler.js";
 import { personButton } from "../people.js";
@@ -443,9 +444,13 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
     if (!isCurrent() || sig === historySignature) return;
     historySignature = sig;
     historyStops.splice(0).forEach((fn) => fn());
+    // once the game is over, its recap above the results (recap.js); none for a game whose server never ran here
+    const recap = data.finished_at && data.recorded_from ? await get(`/api/games/${id}/recap`).catch(() => null) : null;
+    if (!isCurrent() || sig !== historySignature) return;
     clear(progressHost);
     if (!data.recorded_from) return;  // the server never ran since the manager keeps a history
     const mine = new Set(game.slots.filter((s) => s.mine).map((s) => s.slot));
+    if (recap) progressHost.append(recapSection(recap));
     progressHost.append(h("div", { class: "section" }, h("div", { class: "card stack" },
       h("div", { class: "card-head" }, h("h2", {}, data.finished_at ? t("Results") : t("Progress over time")),
         h("span", { class: "muted small" }, playedText(data))),

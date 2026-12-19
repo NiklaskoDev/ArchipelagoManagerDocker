@@ -49,6 +49,17 @@ MESSAGES = {
     "Everyone is done with {game}": "Iedereen is klaar met {game}",
     "{goals} of {n} players reached their goal, the others released their items.":
         "{goals} van {n} spelers hebben hun doel bereikt, de anderen hebben hun items vrijgegeven.",
+    # the recap in the message that everyone is done (rooms._recap_fields)
+    "Items found": "Gevonden items",
+    "{n}, {others} of them for others": "{n}, waarvan {others} voor anderen",
+    "Gave the others the most": "Gaf de anderen het meest",
+    "Hints used": "Gebruikte hints",
+    "First goal": "Eerste doel",
+    "{player} after {time}": "{player} na {time}",
+    "Longest without a check": "Langst zonder check",
+    "{player}: {time}": "{player}: {time}",
+    "Slowest sphere": "Traagste sfeer",
+    "Sphere {n}, {time} after the one before": "Sfeer {n}, {time} na de vorige",
     # a player says they are stuck
     "{player} is stuck": "{player} zit vast",
     "In {game}: {note}": "In {game}: {note}",

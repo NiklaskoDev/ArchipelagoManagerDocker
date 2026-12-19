@@ -123,6 +123,12 @@ What players do in the web UI: their YAMLs, their games and slots, the tracker, 
     goal first, and after how long, then who got furthest. A player who released their items (`!release`, or *Release
     my items* in the tracker) without reaching their goal is *Released*: done all the same, listed after those who
     reached their goal.
+    Above the results, the **Recap**: the playing time, how many items were found and how many of them went to other
+    players, whose world gave the others the most, the hints used, the first and the last goal, the *slowest sphere*
+    (the one the game took longest to get to, from half of the locations of the sphere before it being found to half
+    of its own), and per player the items they gave the others, their hints and their longest stretch without a check.
+    The Discord message that everyone is done brings the same. It needs the server to have run here: the finds before
+    that (a game taken over from archipelago.gg) and what the activity no longer reaches back to are left out.
 12. **Spheres** (the game page's *Spheres* tab) lists every location found so far by its logical sphere, as
     Archipelago's own sphere tracker does: sphere 1 can be reached from the start, sphere 2 with the items found in
     sphere 1, and so on, so the spheres show how far the multiworld has come and where it waits. Each sphere shows how

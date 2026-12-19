@@ -502,6 +502,30 @@ def test_custom_worlds_go_into_the_versions_they_work_with():
 
 
 
+def test_the_recap_finds_the_sphere_the_game_took_longest_to_get_to(monkeypatch):
+    """Half of each sphere's locations found: the longest time between two spheres in a row. A release's finds do not
+    count, nor a sphere too few of whose finds the activity knows."""
+    from archipelago_manager.games import recap
+    place = lambda finder, location, sphere: {"finder": finder, "receiver": "B", "location": location,  # noqa: E731
+                                              "sphere": sphere, "found": True, "flags": 1}
+    placements = [place("A", f"S1-{i}", 1) for i in range(4)] + [place("A", f"S2-{i}", 2) for i in range(4)] \
+        + [place("B", f"S3-{i}", 3) for i in range(4)] + [place("B", f"S4-{i}", 4) for i in range(4)] \
+        + [{"finder": None, "receiver": "A", "location": None, "sphere": 0, "found": True, "flags": 0}]
+    times = {("A", f"S1-{i}"): 100 + i for i in range(4)}
+    times |= {("A", f"S2-{i}"): 200 + i for i in range(4)}      # sphere 2: about 100 s after sphere 1
+    times |= {("B", f"S3-{i}"): 1200 + i for i in range(4)}     # sphere 3: about 1000 s after sphere 2
+    times |= {("B", "S4-0"): 1300}                              # sphere 4: one of four, the rest...
+    times |= {("B", f"S4-{i}"): 9000 for i in range(1, 4)}      # ...from B's release, which says nothing
+    monkeypatch.setattr(recap.activity, "found_times", lambda _game_id: times)
+    monkeypatch.setattr(recap.activity, "releases", lambda _game_id: [("B", 9001.0)])
+    assert recap._slowest_sphere(1, placements) == {"sphere": 3, "after": 1000.0}
+    # without what the activity knows of sphere 3, there are no two spheres in a row after sphere 2
+    monkeypatch.setattr(recap.activity, "found_times", lambda _game_id: {k: v for k, v in times.items() if k[1][:2] != "S3"})
+    assert recap._slowest_sphere(1, placements) == {"sphere": 2, "after": 100.0}
+    monkeypatch.setattr(recap.activity, "found_times", lambda _game_id: {})
+    assert recap._slowest_sphere(1, placements) is None
+
+
 def test_a_world_without_a_manifest_is_kept_out_of_archipelago_0_7(tmp_path, monkeypatch):
     """Upgrading the image to Archipelago 0.7 with such a world installed must not stop every world loading there."""
     folder, library = tmp_path / "custom_worlds", tmp_path / "library"
