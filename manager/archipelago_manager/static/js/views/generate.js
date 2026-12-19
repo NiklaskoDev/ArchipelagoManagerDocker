@@ -4,6 +4,7 @@ import { pageHeader, chips, banner, badge, field, checkbox, select, jobBadge, mi
   presetBar, gameSettingsSection, byGame, SEVERAL_GAMES as SEVERAL } from "../components.js";
 import { t, tServer, plural } from "../i18n.js";
 import { every } from "../live.js";
+import { loadCovers, cover } from "../covers.js";
 
 const SPOILER_CHOICES = () => [[1, t("Basic spoiler log")], [0, t("No spoiler log")], [2, t("With playthrough")], [3, t("Playthrough and paths")]];
 const PLANDO = () => [["bosses", t("Bosses")], ["connections", t("Connections")], ["texts", t("Texts")], ["items", t("Items")]];
@@ -14,7 +15,7 @@ export default async function render({ root, cleanup, isCurrent, query }) {
   // an administrator generates with anyone's configs; a player with theirs and those their friends share with them
   const configsUrl = `/api/configs?${admin ? "all" : "friends"}=true`;
   const [configs, jobs, apVersions, presetData, status] = await Promise.all([get(configsUrl), get("/api/jobs"),
-    get("/api/ap-versions"), presets.load(), get("/api/auth/status")]);
+    get("/api/ap-versions"), presets.load(), get("/api/auth/status"), loadCovers()]);
   const selected = new Set(query.getAll("config").map(Number));
 
   // ?from=<job>: generate again with the configs and options of an earlier job
@@ -115,7 +116,8 @@ export default async function render({ root, cleanup, isCurrent, query }) {
     });
     const missing = game !== SEVERAL && list.some((c) => c.missing_games.includes(game));
     const group = h("details", { class: "config-group", open: filtering || openGroups.has(game) || picked() > 0 },
-      h("summary", {}, all, game === SEVERAL ? h("span", { class: "grow" }, t("Several games")) : h("span", { class: "grow" }, chips([game], missing ? [game] : [])),
+      h("summary", {}, all, game === SEVERAL ? h("span", { class: "grow" }, t("Several games"))
+        : [cover(game, "cover-sm"), h("span", { class: "grow" }, chips([game], missing ? [game] : []))],
         count),
       h("div", { class: "table-wrap" }, h("table", { class: "table" },
         h("thead", {}, h("tr", {}, h("th", { class: "select-col" }), withOwners() ? h("th", {}, t("Owner")) : null, h("th", {}, t("YAML")), h("th", {}, t("Player")),

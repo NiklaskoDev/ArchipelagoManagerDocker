@@ -25,8 +25,8 @@ moves to `before-restore-<date>-<time>/` in the data folder (left out of later b
 needed). For a moment the data folder's disk needs room for the zip and for its unpacked contents. Through a
 Cloudflare Tunnel an upload stops at 100 MB: restore a larger backup from the manager's address in your network, or
 by hand: stop the container, put the zip's contents into an empty data folder, and start the container.
-The zip holds the password hashes, the Discord client secret, the webhook addresses and the key that signs browser
-notifications: keep it as safe as the folder
+The zip holds the password hashes, the Discord client secret, the SteamGridDB API key, the webhook addresses and the
+key that signs browser notifications: keep it as safe as the folder
 itself. The copies under `games/<id>/backups/` protect against mistakes inside
 the manager (a reset, a restore); they live in the same folder, so they are no replacement for backing it up.
 

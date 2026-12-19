@@ -15,7 +15,7 @@ from .config import CONFIG
 
 log = logging.getLogger(__name__)
 
-SCHEMA_VERSION = 27
+SCHEMA_VERSION = 28
 
 # Added in schema version 3
 _SIGNUPS = """
@@ -284,6 +284,23 @@ CREATE TABLE config_shares (
 CREATE INDEX config_shares_user ON config_shares(user_id);
 """
 
+# Added in schema version 28: a cover picture for each game (archipelago/covers.py), looked up on the internet or chosen
+# by an administrator. source: steamgriddb, wikipedia, upload, none (an administrator chose no picture), missing
+# (nothing found) or failed (no answer); file: its name in covers/, when there is a picture. chosen: an administrator
+# chose it, so lookups leave it alone.
+_COVERS = """
+CREATE TABLE game_covers (
+    game       TEXT PRIMARY KEY,
+    source     TEXT NOT NULL,
+    file       TEXT,
+    mime       TEXT,
+    title      TEXT,
+    page_url   TEXT,
+    chosen     INTEGER NOT NULL DEFAULT 0,
+    updated_at REAL NOT NULL
+);
+"""
+
 SCHEMA = _USERS + _USERS_INDEX + """
 CREATE TABLE sessions (
     token_hash TEXT PRIMARY KEY,
@@ -426,7 +443,7 @@ CREATE TABLE job_players (
 );
 CREATE INDEX job_players_job ON job_players(job_id);
 """ + _SIGNUPS + _SOURCES + "ALTER TABLE apworld_sources ADD COLUMN latest_asset TEXT; " + \
-    "ALTER TABLE signups ADD COLUMN test_job_id INTEGER;" + _PROGRESS + _AUDIT + _VISITS + _AP_VERSIONS + _API_TOKENS + _SPECTATE_REMINDERS + _MYSTERY + _PRESETS + _SLOTS + _DISCORD_AVATAR + _INVITES + _FRIENDS + _PUSH
+    "ALTER TABLE signups ADD COLUMN test_job_id INTEGER;" + _PROGRESS + _AUDIT + _VISITS + _AP_VERSIONS + _API_TOKENS + _SPECTATE_REMINDERS + _MYSTERY + _PRESETS + _SLOTS + _DISCORD_AVATAR + _INVITES + _FRIENDS + _PUSH + _COVERS
 
 
 # Upgrades for databases created by older versions: MIGRATIONS[n] turns schema n - 1 into schema n. New databases get
@@ -496,6 +513,7 @@ MIGRATIONS: dict[int, str] = {
     27: "UPDATE game_slots SET player_status = NULL, status_note = NULL, status_at = NULL "
         "WHERE player_status IS NOT NULL AND (goal_at IS NOT NULL OR released_at IS NOT NULL "
         "OR game_id IN (SELECT id FROM games WHERE finished_at IS NOT NULL));",
+    28: _COVERS,
 }
 
 

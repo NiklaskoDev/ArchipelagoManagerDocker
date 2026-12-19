@@ -33,6 +33,7 @@ from .routes import admin, apworlds, auth, configs, friends, games, jobs, roms
 from .routes import presets as preset_routes, profiles as profile_routes, push as push_routes, tokens, versions as version_routes
 from .routes import signups as signup_routes
 from .routes import sources as source_routes
+from .routes import covers as cover_routes
 from .core.security import CSRF_HEADER, CSRF_VALUE, SAFE_METHODS, bearer_token, token_for_request, user_for_request
 
 log = logging.getLogger("archipelago_manager")
@@ -243,7 +244,8 @@ def _secure(request: Request, response: Response) -> None:
     response.headers["Referrer-Policy"] = "same-origin"
     response.headers["Content-Security-Policy"] = CONTENT_SECURITY_POLICY
     if request.url.path.startswith("/api/"):
-        response.headers["Cache-Control"] = "no-store"
+        # nothing of the API is kept, but what says itself how long (a game's cover, routes/covers.py)
+        response.headers.setdefault("Cache-Control", "no-store")
         response.headers["X-UI-Build"] = ui_build()  # a page running another one reloads (api.js)
     elif "cache-control" not in response.headers:
         response.headers["Cache-Control"] = "no-cache"
@@ -301,7 +303,7 @@ def health() -> dict:
 
 
 for module in (auth, configs, apworlds, source_routes, games, jobs, signup_routes, admin, roms, version_routes, tokens,
-               preset_routes, friends, push_routes, profile_routes):
+               preset_routes, friends, push_routes, profile_routes, cover_routes):
     app.include_router(module.router)
 
 def accepts_gzip(accept_encoding: str) -> bool:

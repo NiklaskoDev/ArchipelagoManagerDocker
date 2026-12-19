@@ -127,6 +127,9 @@ class Server:
             # player gets while not playing are told after a second
             "PUSH_SERVICES": "http://127.0.0.1",
             "PUSH_ITEM_SECONDS": "1",
+            # game covers are looked up nowhere (a closed port), but where a test puts a fake (test_covers.py)
+            "STEAMGRIDDB_API_URL": "http://127.0.0.1:9/steamgriddb",
+            "WIKIPEDIA_API_URL": "http://127.0.0.1:9/w/api.php",
         })
         env.pop("XDG_DATA_HOME", None)
         env.update(self.extra_env)

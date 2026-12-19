@@ -298,6 +298,7 @@ def test_a_database_from_the_first_version_is_upgraded(tmp_path):
     conn.execute("ALTER TABLE game_slots DROP COLUMN released_at")
     conn.execute("ALTER TABLE game_slots DROP COLUMN release_reminded_at")
     conn.execute("ALTER TABLE game_slots DROP COLUMN release_reminders")
+    conn.execute("DROP TABLE game_covers")
     conn.execute("PRAGMA user_version = 1")
     conn.commit()
     conn.close()
@@ -308,7 +309,7 @@ def test_a_database_from_the_first_version_is_upgraded(tmp_path):
         games = admin.get("/api/games").json()
         assert [(g["name"], g["single_claim"], g["finished_at"]) for g in games] == [("Old game", False, None)]
         conn = sqlite3.connect(db_path)
-        assert conn.execute("PRAGMA user_version").fetchone()[0] == 27
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == 28
         conn.close()
         # tables added since then exist and work
         r = admin.post("/api/signups", json={"name": "After the upgrade"})
@@ -367,6 +368,7 @@ def test_entries_from_before_slots_were_counted_are_counted(tmp_path):
     conn.execute("ALTER TABLE game_slots DROP COLUMN released_at")  # and this in v25
     conn.execute("ALTER TABLE game_slots DROP COLUMN release_reminded_at")  # and these in v26
     conn.execute("ALTER TABLE game_slots DROP COLUMN release_reminders")
+    conn.execute("DROP TABLE game_covers")  # and this in v28
     conn.execute("PRAGMA user_version = 19")
     conn.commit()
     conn.close()

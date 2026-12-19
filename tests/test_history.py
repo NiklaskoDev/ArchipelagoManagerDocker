@@ -328,6 +328,7 @@ def test_releases_from_before_the_update_are_found_in_the_activity(tmp_path):
     conn.execute("UPDATE games SET finished_at = NULL")
     # with statuses left from before the manager cleared them for slots that are done (v27)
     conn.execute("UPDATE game_slots SET player_status = 'stuck', status_note = 'need a key', status_at = 1")
+    conn.execute("DROP TABLE game_covers")  # (v28)
     conn.execute("PRAGMA user_version = 26")
     conn.commit()
     conn.close()
