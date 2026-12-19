@@ -179,6 +179,8 @@ def test_configs_shared_before_friends_stay_shared_with_everyone(tmp_path):
     conn.execute("DROP TABLE push_subscriptions")  # and these came in v24
     conn.execute("ALTER TABLE users DROP COLUMN push_off")
     conn.execute("ALTER TABLE game_slots DROP COLUMN released_at")  # and this in v25
+    conn.execute("ALTER TABLE game_slots DROP COLUMN release_reminded_at")  # and these in v26
+    conn.execute("ALTER TABLE game_slots DROP COLUMN release_reminders")
     conn.execute("PRAGMA user_version = 22")
     conn.commit()
     conn.close()

@@ -241,6 +241,8 @@ class RoomManager:
         self._spoilers: dict[int, tuple[tuple[float, int] | None, dict]] = {}
         # Per game, the flags of the item at each location, by its world's player and its name: read once per multidata
         self._item_flags: dict[int, tuple[tuple[float, int] | None, dict[tuple[str, str], int]]] = {}
+        # Per game, what lies at each location by ids and slots (placements()): read once per multidata
+        self._placements: dict[int, tuple[tuple[float, int] | None, dict[int, list[tuple[int, int, int, int | None]]]]] = {}
         # one reading of a save at a time per game (and per tracker): the others wait and then share its result
         self._reading: dict[tuple, asyncio.Lock] = {}
 
@@ -254,6 +256,7 @@ class RoomManager:
         self._spheres.clear()
         self._spoilers.clear()
         self._item_flags.clear()
+        self._placements.clear()
         self.closing = False
 
     def room(self, game_id: int) -> Room:
@@ -737,7 +740,7 @@ class RoomManager:
         state = {"slots": {int(k): v for k, v in result["slots"].items()},
                  "hints": [tuple(h) for h in result.get("hints", [])],
                  "checks": {int(k): set(v) for k, v in result.get("checks", {}).items()},
-                 "saved_at": stat.st_mtime}
+                 "rules": result.get("rules") or {}, "saved_at": stat.st_mtime}
         self._progress[game_id] = (key, state)
         return state
 
@@ -808,6 +811,33 @@ class RoomManager:
             self._item_flags[game_id] = (key, flags)
             return flags
 
+    async def placements(self, game_id: int) -> dict[int, list[tuple[int, int, int, int | None]]]:
+        """What lies at every location: per slot whose world it is, (location, receiving slot, flags, sphere) for each
+        of its locations (see ap_helper.cmd_placements). With the checks of save_state() it says what is left in a
+        world, without starting Archipelago whenever the save changes. Read once per multidata; empty when Archipelago
+        cannot read the game."""
+        async with self._reading.setdefault(("placements", game_id), asyncio.Lock()):
+            path = gamepaths.multidata_path(game_id)
+            try:
+                stat = path.stat()
+                key: tuple[float, int] | None = (stat.st_mtime, stat.st_size)
+            except FileNotFoundError:
+                key = None
+            cached = self._placements.get(game_id)
+            if cached and cached[0] == key:
+                return cached[1]
+            placed: dict[int, list[tuple[int, int, int, int | None]]] = {}
+            if key:
+                try:
+                    data = await apbridge.run_helper("placements", str(path), timeout=60,
+                                                     version=apbridge.game_version(game_id))
+                    placed = {int(slot): [tuple(entry) for entry in entries]  # type: ignore[misc]
+                              for slot, entries in data["locations"].items()}
+                except apbridge.APBridgeError as e:
+                    log.warning("Game %s: what lies where is not known: %s", game_id, e)
+            self._placements[game_id] = (key, placed)
+            return placed
+
     async def _whole_game(self, command: str, cache: dict, game_id: int) -> tuple[str, dict]:
         """What a helper command reads from a game's multidata and save, kept in `cache` until the save changes."""
         async with self._reading.setdefault((command, game_id), asyncio.Lock()):
@@ -839,6 +869,7 @@ class RoomManager:
         self._spheres.pop(game_id, None)
         self._spoilers.pop(game_id, None)
         self._item_flags.pop(game_id, None)
+        self._placements.pop(game_id, None)
 
     # ------------------------------------------------------------------------------------------------------------
     # notifications

@@ -284,7 +284,10 @@ def cmd_progress(args) -> dict:
                            str(h.entrance or ""), int(h.item_flags)))
     checks = {int(slot): sorted(int(loc) for loc in locs)
               for (team, slot), locs in save.get("location_checks", {}).items() if team == 0}
-    return {"slots": slots, "hints": sorted(hints), "checks": checks}
+    # how the server lets players release and collect, as of this save (the save also holds the passwords)
+    options = save.get("game_options") or {}
+    rules = {key: str(options[key]) for key in ("release_mode", "collect_mode") if key in options}
+    return {"slots": slots, "hints": sorted(hints), "checks": checks, "rules": rules}
 
 
 class Namer:
@@ -440,6 +443,20 @@ def cmd_spoiler(args) -> dict:
                                "location": names.lookup("location", slot, location), "finder": names.player(slot),
                                "flags": int(flags), "sphere": sphere_of.get((slot, location)), "found": location in checked})
     return {"placements": placements}
+
+
+def cmd_placements(args) -> dict:
+    """What lies at every location, by ids and slot numbers, from the multidata alone (it does not change while a game
+    is played): per slot whose world it is, [location, receiving slot, flags, sphere] for each location, the sphere as
+    cmd_spheres counts them (none for a location outside them). The manager combines it with the checks in the save,
+    which it reads anyway, without starting Archipelago again whenever the save changes."""
+    cmd_where(args)
+    md = decode_multidata(args.path)
+    sphere_of = {(slot, location): number for number, sphere in enumerate(md.get("spheres") or [], 1)
+                 for slot, locations in sphere.items() for location in locations}
+    return {"locations": {int(slot): [[int(location), int(placed[1]), int(placed[2]), sphere_of.get((slot, location))]
+                                      for location, placed in sorted(locations.items())]
+                          for slot, locations in sorted(md.get("locations", {}).items())}}
 
 
 def cmd_build_save(args) -> dict:
@@ -896,6 +913,7 @@ COMMANDS = {
     "tracker": cmd_tracker,
     "spheres": cmd_spheres,
     "spoiler": cmd_spoiler,
+    "placements": cmd_placements,
     "build-save": cmd_build_save,
     "roll": cmd_roll,
     "check": cmd_check,
@@ -926,6 +944,8 @@ def main() -> None:
     p = sub.add_parser("spoiler")
     p.add_argument("path", help="the multidata")
     p.add_argument("save", help="the server's save; need not exist yet")
+    p = sub.add_parser("placements")
+    p.add_argument("path", help="the multidata")
     p = sub.add_parser("build-save")
     p.add_argument("path", help="the multidata")
     p.add_argument("state", help="JSON file: how the game stands (see cmd_build_save)")

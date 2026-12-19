@@ -13,7 +13,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPExcepti
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-from ..games import activity, backups, gamepaths, gamestore, ggimport, history, recap, reminders, schedule, spectate, tls, visits, textclient
+from ..games import activity, backups, gamepaths, gamestore, ggimport, history, holding, recap, reminders, schedule, spectate, tls, visits, textclient
 from ..accounts import friends
 from ..archipelago import apbridge, versions
 from ..core import audit, db, ics, settings as app_settings
@@ -288,6 +288,10 @@ async def _detail(game_id: int, user: sqlite3.Row, request: Request) -> dict:
     summary = game_summary(row, slots, user, public_host(request))
     running = summary["state"] in ("starting", "running")
     progress = await ROOMS.progress(game_id)
+    state = await ROOMS.save_state(game_id)
+    # what the players at their goal still hold for the others, until they release it (holding.py)
+    holds = await holding.held(row, state)
+    mine = {s["slot"] for s in slots if s["user_id"] == user["id"]}
 
     files = db.query("SELECT * FROM game_files WHERE game_id = ? ORDER BY filename COLLATE NOCASE", (game_id,))
     visible_files = [f for f in files if file_visible(f, row, user)]
@@ -310,6 +314,9 @@ async def _detail(game_id: int, user: sqlite3.Row, request: Request) -> dict:
             "checked": p.get("checked", 0), "hints_used": p.get("hints_used", 0), "goal_at": history.goal_time(s),
             "last_activity": p.get("last_activity"),
             "released_at": s["released_at"],
+            # items for other players still in the world of a player at their goal, and how many of them are the viewer's
+            "held": sum(holds.get(s["slot"], {}).values()),
+            "held_for_me": sum(n for receiver, n in holds.get(s["slot"], {}).items() if receiver in mine),
             "status": status_label(p.get("status", 0), running, s["released_at"] is not None) if s["type"] == 1 else None,
             # what the player says about how they are doing (set_slot_status)
             "player_status": s["player_status"], "status_note": s["status_note"], "status_at": s["status_at"],
@@ -335,6 +342,8 @@ async def _detail(game_id: int, user: sqlite3.Row, request: Request) -> dict:
         "job_id": row["job_id"],
         "job_available": bool(job and (manager or job["created_by"] == user["id"])),
         "share_spoiler_when_done": bool(row["share_spoiler_when_done"]),
+        # whether players at their goal can send out what they hold themselves (holding.py)
+        "players_can_release": holding.player_can_release(holding.release_mode(row, state)),
     }
     if manager:
         detail["notes"] = row["notes"]  # for whoever runs the game only
@@ -761,7 +770,8 @@ class SlotAssign(BaseModel):
 # What a slot forgets when it gets a new player: what the last one said about it, their offer to hand it over and the
 # reminders they got; since when the new one has it (the first parameter)
 NEW_PLAYER = ("player_since = ?, player_status = NULL, status_note = NULL, status_at = NULL, "
-              "handover_at = NULL, handover_to = NULL, handover_note = NULL, reminded_at = NULL, reminders = 0")
+              "handover_at = NULL, handover_to = NULL, handover_note = NULL, reminded_at = NULL, reminders = 0, "
+              "release_reminded_at = NULL, release_reminders = 0")
 
 
 def _get_slot(game_id: int, slot: int) -> sqlite3.Row:
@@ -1059,6 +1069,23 @@ async def slot_action(game_id: int, slot: int, body: SlotAction, request: Reques
     if done:
         await ROOMS.save_soon(game_id)
     return {"done": done, "message": "".join(part["text"] for part in answer["parts"])}
+
+
+@router.post("/games/{game_id}/slots/{slot}/release-items")
+async def release_items(game_id: int, slot: int, request: Request, user: sqlite3.Row = Depends(current_user)) -> dict:
+    """Sends out what a player still holds for the others (/release on the server's console), for whoever runs the game:
+    for a player at their goal who does not release their items themselves, or may not (release "disabled")."""
+    managed_game(game_id, user)
+    target = db.query_one("SELECT name FROM game_slots WHERE game_id = ? AND slot = ? AND type = 1", (game_id, slot))
+    if target is None:
+        raise HTTPException(404, "No such slot")
+    try:
+        await ROOMS.send_command(game_id, f"/release {target['name']}")
+    except RoomError as e:
+        raise HTTPException(409, str(e)) from None
+    audit.note(request, slot=slot, name=target["name"])
+    await ROOMS.save_soon(game_id)
+    return {"ok": True}
 
 
 # what the receiver of a hint can mark it as (NetUtils.HintStatus), as Archipelago's own client offers it
