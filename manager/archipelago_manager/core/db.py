@@ -15,7 +15,7 @@ from .config import CONFIG
 
 log = logging.getLogger(__name__)
 
-SCHEMA_VERSION = 26
+SCHEMA_VERSION = 27
 
 # Added in schema version 3
 _SIGNUPS = """
@@ -492,6 +492,10 @@ MIGRATIONS: dict[int, str] = {
     # when a player at their goal was last reminded to release what they hold for the others (reminders.py), and how often
     26: "ALTER TABLE game_slots ADD COLUMN release_reminded_at REAL; "
         "ALTER TABLE game_slots ADD COLUMN release_reminders INTEGER NOT NULL DEFAULT 0;",
+    # a status stayed when its slot reached its goal or released, or its game was archived (history.NO_STATUS)
+    27: "UPDATE game_slots SET player_status = NULL, status_note = NULL, status_at = NULL "
+        "WHERE player_status IS NOT NULL AND (goal_at IS NOT NULL OR released_at IS NOT NULL "
+        "OR game_id IN (SELECT id FROM games WHERE finished_at IS NOT NULL));",
 }
 
 

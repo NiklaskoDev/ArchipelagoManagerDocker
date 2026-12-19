@@ -103,14 +103,31 @@ def slot_of(game, name):
 def test_a_player_who_released_their_items_is_done(admin, make_user, discord):
     """A release (!release, or /release from the console) checks every location of the slot, but the save keeps no mark
     of it: the server's log tells. A slot released is done, as one at its goal is."""
-    _ann_name, ann = make_user("ann")
-    gid, _job = make_game(admin, names=("Rel", "Goal"), owners={"Rel": ann})
+    ann_name, ann = make_user("ann")
+    bob_name, bob = make_user("bob")
+    gid, _job = make_game(admin, names=("Rel", "Goal"), owners={"Rel": ann, "Goal": bob})
     admin.post(f"/api/games/{gid}/start")
     port = wait_state(admin, gid, "running")["port"]
+    slots = {s["name"]: s["slot"] for s in admin.get(f"/api/games/{gid}").json()["slots"]}
+    for client, name in ((ann, "Rel"), (bob, "Goal")):
+        r = client.put(f"/api/games/{gid}/slots/{slots[name]}/status", json={"status": "stuck", "note": "need a key"})
+        assert r.status_code == 200, r.text
+
+    def said(client, name):
+        return next(g["status"] for g in client.get(f"/api/profiles/{name}").json()["recent"] if g["id"] == gid)
+
+    assert (said(ann, ann_name), said(bob, bob_name)) == ("stuck", "stuck")
     reach_goal(port, "Goal", "APQuest")
     save_now(admin, gid)
     wait_for(lambda: slot_of(admin.get(f"/api/games/{gid}").json(), "Goal")["goal_at"], timeout=60,
              message="the goal")
+    # what a player said about how they are doing goes once they are done, also from their profile while the others
+    # play on
+    game = admin.get(f"/api/games/{gid}").json()
+    assert (slot_of(game, "Goal")["player_status"], slot_of(game, "Rel")["player_status"]) == (None, "stuck")
+    assert (said(ann, ann_name), said(bob, bob_name)) == ("stuck", None)
+    r = bob.put(f"/api/games/{gid}/slots/{slots['Goal']}/status", json={"status": "playing"})
+    assert r.status_code == 400 and "has no status" in r.json()["detail"]
     r = admin.post(f"/api/games/{gid}/backups")  # from before the release
     assert r.status_code == 200, r.text
     before = next(b["name"] for b in r.json()["backups"] if b["reason"] == "manual")
@@ -122,6 +139,7 @@ def test_a_player_who_released_their_items_is_done(admin, make_user, discord):
                     message="the release to finish the game")
     rel = slot_of(game, "Rel")
     assert rel["status"] == "released" and released_at - 1 <= rel["released_at"] <= time.time()
+    assert (rel["player_status"], rel["status_note"], said(ann, ann_name)) == (None, None, None)
     assert rel["goal_at"] is None and slot_of(game, "Goal")["status"] == "goal"
     # the release that came with the goal (release "auto") is not one of its own
     assert slot_of(game, "Goal")["released_at"] is None
@@ -308,6 +326,9 @@ def test_releases_from_before_the_update_are_found_in_the_activity(tmp_path):
     conn = sqlite3.connect(tmp_path / "data" / "manager.sqlite3")
     conn.execute("UPDATE game_slots SET released_at = NULL")
     conn.execute("UPDATE games SET finished_at = NULL")
+    # with statuses left from before the manager cleared them for slots that are done (v27)
+    conn.execute("UPDATE game_slots SET player_status = 'stuck', status_note = 'need a key', status_at = 1")
+    conn.execute("PRAGMA user_version = 26")
     conn.commit()
     conn.close()
 
@@ -318,6 +339,8 @@ def test_releases_from_before_the_update_are_found_in_the_activity(tmp_path):
                         message="the catch-up")
         assert slot_of(game, "Gone")["released_at"] == released_at and slot_of(game, "Gone")["status"] == "released"
         assert slot_of(game, "Won")["released_at"] is None and game["outcome"] == "finished"
+        # Won's went with the update, at its goal; Gone's once its release was found
+        assert all(s["player_status"] is None and s["status_note"] is None for s in game["slots"])
         # finished when the last of them was done (a goal counts from the server's announcement, as in the history)
         won = next(s for s in history(admin, gid)["slots"] if s["name"] == "Won")
         assert game["finished_at"] == max(released_at, won["goal_at"])

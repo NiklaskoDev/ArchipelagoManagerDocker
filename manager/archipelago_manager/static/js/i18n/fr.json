@@ -1983,6 +1983,7 @@
   "The server is not running": "Le serveur ne tourne pas",
   "The server refused the connection: {0}": "Le serveur a refusé la connexion : {0}",
   "The status must be playing, stuck or away": "Le statut doit être playing, stuck ou away",
+  "A slot that is done, or in a game that is over, has no status": "Un slot terminé, ou dans une partie terminée, n'a pas de statut",
   "The upload is too large": "Le fichier envoyé est trop volumineux",
   "The webhook address": "L'adresse du webhook",
   "The webhook address must start with http:// or https://": "L'adresse du webhook doit commencer par http:// ou https://",
