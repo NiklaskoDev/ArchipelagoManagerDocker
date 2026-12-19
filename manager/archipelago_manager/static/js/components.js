@@ -56,11 +56,11 @@ export function chips(names, missing = [], { limit = 0, open = false, onToggle =
 // A button that opens a menu below it. A click elsewhere, a link in it or Escape closes it; the arrow keys move between
 // its entries (.menu-item). `onOpen` fills or focuses the menu as it opens. Returns both in a wrapper, with close().
 // The menu is fixed to the screen, so a card or a table that scrolls sideways doesn't cut it off: it hangs from the
-// button's right edge, opens upwards when there's more room there, and takes the button's width when `stretch()` says
-// so (a phone).
+// button's right edge (from its left one with align "start", for a name in a text), opens upwards when there's more
+// room there, and takes the button's width when `stretch()` says so (a phone).
 let closeOpenMenu = null;  // one menu open at a time: another's button stops the click that would close this one
 
-export function dropdown(button, menu, { onOpen = null, stretch = null } = {}) {
+export function dropdown(button, menu, { onOpen = null, stretch = null, align = "end" } = {}) {
   const wrap = h("span", { class: "dropdown" }, button, menu);
   menu.hidden = true;
   button.setAttribute("aria-haspopup", "menu");
@@ -71,7 +71,7 @@ export function dropdown(button, menu, { onOpen = null, stretch = null } = {}) {
     const view = document.documentElement.clientWidth, gap = 6, edge = 8;
     Object.assign(menu.style, { position: "fixed", right: "auto", bottom: "auto", maxHeight: "", width: stretch?.() ? `${at.width}px` : "" });
     const width = menu.offsetWidth, height = menu.offsetHeight;
-    const left = stretch?.() ? at.left : at.right - width;
+    const left = stretch?.() || align === "start" ? at.left : at.right - width;
     menu.style.left = `${Math.max(edge, Math.min(left, view - width - edge))}px`;
     const below = innerHeight - at.bottom - gap - edge, above = at.top - gap - edge;
     const up = height > below && above > below;

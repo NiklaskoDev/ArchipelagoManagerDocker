@@ -459,9 +459,8 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
             "Copied {n} YAML files from this game into the user's library"), "success");
         } catch (err) { toast(err.message, "error"); applyGame(await get(`/api/games/${id}`)); }
       };
-      // the owner's card (people.js), with a friend request and their profile: beside the select, which shows the name
-      const card = slot.owner ? personButton(slot.owner, { iconOnly: true }) : null;
-      return h("div", { class: "stack tight" }, card ? h("div", { class: "row owner-line" }, sel, card) : sel, handoverLine(slot));
+      // the owner's card opens from the slot's name instead (drawSlots)
+      return h("div", { class: "stack tight" }, sel, handoverLine(slot));
     }
     if (slot.mine) return h("strong", {}, t("You"));  // what they do with it is under Connect
     if (slot.owner) {
@@ -550,7 +549,9 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
         h("thead", {}, h("tr", {}, columns.map(head))),
         h("tbody", {}, rows.map((s) => h("tr", {},
           h("td", { class: "muted" }, s.slot),
-          h("td", {}, h("span", { class: "slot-name" }, s.name), s.mine ? [" ", badge(t("you"), "accent")] : null),
+          // whoever runs the game sees the owner in a select: the slot's name opens the owner's card (people.js)
+          h("td", {}, manage && s.type === 1 && s.owner ? personButton(s.owner, { label: s.name, className: "slot-name" })
+            : h("span", { class: "slot-name" }, s.name), s.mine ? [" ", badge(t("you"), "accent")] : null),
           h("td", {}, s.game),
           h("td", {}, ownerCell(s)),
           h("td", {}, s.type === 1 ? progressBar(s.checked, s.locations, { compact: true, labelChars }) : h("span", { class: "muted" }, "—")),

@@ -56,12 +56,10 @@ export function friendControl(p, changed) {
 }
 
 // A person's name that opens their card: their picture, name and role, how much they played, how the viewer stands
-// with them, and the way to their profile. iconOnly: a small button with a person on it, beside a select of names.
-export function personButton(name, { iconOnly = false } = {}) {
-  const button = iconOnly
-    ? h("button", { class: "btn sm ghost icon-only", type: "button", title: t("About {name}", { name }), "aria-label": t("About {name}", { name }) },
-      icon("user", 14))
-    : h("button", { class: "person-link", type: "button", title: t("About {name}", { name }) }, name);
+// with them, and the way to their profile. label: what to show in place of their name, such as a slot they own (for
+// whoever runs a game, who sees the owner in a select).
+export function personButton(name, { label = name, className = "" } = {}) {
+  const button = h("button", { class: `person-link ${className}`.trim(), type: "button", title: t("About {name}", { name }) }, label);
   const card = h("div", { class: "menu player-card", role: "dialog", "aria-label": name });
   let wrap = null;
   const fill = async () => {
@@ -89,7 +87,7 @@ export function personButton(name, { iconOnly = false } = {}) {
         h("a", { class: "btn sm", href: profileHref(p.username) }, t("Profile"))));
     if (focused) card.querySelector(".player-card-actions :is(button, a)").focus();
   }
-  wrap = dropdown(button, card, { onOpen: () => { fill(); } });
+  wrap = dropdown(button, card, { onOpen: () => { fill(); }, align: "start" });
   button.setAttribute("aria-haspopup", "dialog");
   return wrap;
 }
