@@ -21,7 +21,9 @@ What players do in the web UI: their YAMLs, their games and slots, the tracker, 
    - A game's page has five tabs. **Play**: *Connect* (the address, the password, and your slot with its files and
      what you do with it; and the spectator page and its overlay for OBS, if the game has a spectator link, to pass on
      or to put in your stream), and *Chat and activity*. **Players**: everyone's slots, with their owner,
-     progress and status, and *Progress over time*. An owner's name opens their player card: their picture, how many
+     progress and status, and *Progress over time*. A click on a column heading puts the slots in its order, and a
+     second click turns it around (on a phone, pick the order above the list); the order stays for your next visit.
+     An owner's name opens their player card: their picture, how many
      games and goals they have, and how many games you played together, with *Add friend* (*Accept friend request*
      when they asked you first; *friend* when you are friends already) and *Profile* (see *Profiles* below). Whoever
      runs the game finds the card on the person icon next to the owner. **Tracker**: your slot's items, locations and
@@ -53,6 +55,10 @@ What players do in the web UI: their YAMLs, their games and slots, the tracker, 
      console have no time, and neither do items received before this server hosted the game.
    - It also shows your hint points, what a hint costs, and how many hints they buy (or how many checks until the
      next one).
+   - **Who am I waiting on?** Stuck, and no idea whom to ask? The button tells you whose worlds hold the next of your
+     progression items nobody found yet (those in the earliest logical sphere among them, as the *Spheres* tab counts
+     them) and how many in each, and how many are left in all: only worlds and counts, never which items or where. It
+     shows on a click only, as it tells a little of the spoiler, and not at all in a race.
    - **Mark your hints**, as in Archipelago's own client: next to each hint for one of your items, choose *Priority*
      (you need it), *No priority*, or *Avoid* (you can do without it, a trap say). Whoever has the item in their world
      sees it in their client and in their tracker, which lists the items the others need most first. It needs the
@@ -94,7 +100,9 @@ What players do in the web UI: their YAMLs, their games and slots, the tracker, 
    *Players*, tells the others how you are doing: *Playing*, *Stuck* (waiting for items, "BK"), or *On a break*, with a
    short note such as "need the Hookshot". Everyone in the game sees it next to the slot (also under *Players*) and in
    the activity, and the Discord channel hears when someone is stuck, with where the items hinted for them are, so
-   whoever holds one knows (one message per player in ten minutes). Whoever runs the game can set any player's status
+   whoever holds one knows (one message per player in ten minutes). Choosing *Stuck* offers *Who am I waiting on?*
+   (see the tracker above), and *Tell the others whose worlds hold my next items* adds those worlds and counts to the
+   Discord message. Whoever runs the game can set any player's status
    the same way. Once you reach your goal it is no longer shown; giving up the slot clears it.
 9. **Handing your slot over:** no time to finish? *Hand over* next to your slot under *Connect* offers your slot to
    a user you name, or to whoever takes it (everyone who can see the game: its players, or every user if the game is

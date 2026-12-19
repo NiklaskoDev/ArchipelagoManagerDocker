@@ -391,9 +391,14 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
       ["away", t("On a break"), t("Back later; nobody needs to wait for you.")],
       ["", t("No status"), null]];
     const name = `status-${slot.slot}`;
+    // stuck: whose worlds hold the player's next items, for themselves and, if they say so, for the others (waiting.py)
+    const share = checkbox(t("Tell the others whose worlds hold my next items"),
+      false, t("In the Discord message that says you are stuck: only worlds and counts, never where."));
+    const stuckHost = slot.mine && !game.race_mode ? h("div", { class: "stack tight", hidden: chosen !== "stuck" },
+      waitingOnPanel(slot.slot), slot.player_status === "stuck" ? null : share) : null;
     const radios = options.map(([value, label, hint]) => {
       const input = h("input", { type: "radio", name, value, checked: value === chosen });
-      input.onchange = () => { chosen = value; note.disabled = !chosen; };
+      input.onchange = () => { chosen = value; note.disabled = !chosen; if (stuckHost) stuckHost.hidden = chosen !== "stuck"; };
       return h("label", { class: "check" }, input, h("span", {}, label, hint ? h("span", { class: "hint" }, hint) : null));
     });
     const note = h("input", { class: "input", maxlength: STATUS_NOTE_LENGTH, value: slot.status_note || "", disabled: !chosen,
@@ -401,14 +406,43 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
     const save = h("button", { class: "btn primary", type: "button" }, t("Save"));
     const modal = openModal({
       title: slot.mine ? t("Your status in {slot}", { slot: slot.name }) : t("Set the status of {slot}", { slot: slot.name }),
-      body: h("div", { class: "stack" }, h("div", { class: "stack tight" }, radios), field(t("Note"), note)),
+      body: h("div", { class: "stack" }, h("div", { class: "stack tight" }, radios), field(t("Note"), note), stuckHost),
       actions: [h("button", { class: "btn", type: "button", onclick: () => modal.close() }, t("Cancel")), save],
     });
     save.onclick = action(async () => {
-      applyGame(await api("PUT", `/api/games/${id}/slots/${slot.slot}/status`, { status: chosen || null, note: chosen ? note.value : "" }));
+      applyGame(await api("PUT", `/api/games/${id}/slots/${slot.slot}/status`, { status: chosen || null, note: chosen ? note.value : "",
+        share_waiting: chosen === "stuck" && share.input.checked }));
       modal.close();
       toast(t("Status saved"), "success");
     });
+  }
+
+  // Whose worlds hold the player's next progression items, worlds and counts only (waiting.py): on a click, as it tells
+  // a little of where items are, and never in a race
+  function waitingOnPanel(slotNumber) {
+    const host = h("div", { class: "stack tight" });
+    let shown = false;
+    const show = async () => {
+      const result = await get(`/api/games/${id}/slots/${slotNumber}/waiting-on`);
+      shown = true;
+      clear(host).append(waitingOnView(result));
+    };
+    host.append(h("div", { class: "stack tight" },
+      h("div", {}, h("button", { class: "btn sm", type: "button", onclick: action(show) }, icon("users", 14), t("Who am I waiting on?"))),
+      h("span", { class: "muted small" }, t("Shows whose worlds hold your next items: only worlds and counts, never where."))));
+    host.refresh = () => (shown ? show().catch(() => {}) : null);  // the tracker, when the save changed
+    return host;
+  }
+
+  function waitingOnView(result) {
+    if (!result.left) return h("span", { class: "small" }, t("None of your progression items is left in any world."));
+    return h("div", { class: "stack tight" },
+      h("span", { class: "small" }, result.sphere != null
+        ? t("Your next progression items (sphere {n}) are in:", { n: result.sphere }) : t("Your progression items are in:")),
+      h("div", { class: "chips" }, result.worlds.map((w) => h("span", { class: "chip" },
+        w.own ? t("your own world") : w.name, h("strong", {}, w.count)))),
+      h("span", { class: "muted small" }, plural(result.left, "{n} progression item of yours is left in all.",
+        "{n} progression items of yours are left in all.")));
   }
 
   function ownerCell(slot) {
@@ -446,15 +480,74 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
     return h("span", { class: "muted" }, t("unclaimed"));
   }
 
+  // The slots in the order picked with a click on a column's header (on a phone, where the table has no header row, in
+  // a list above it), by the slot's number at first; remembered in this browser. A slot with nothing in a column (a
+  // group's progress, a slot nobody owns) comes last either way.
+  const SLOT_ORDER_KEY = "apm-slots-order";
+  const SLOT_FIRST_WAY = { slot: "asc", name: "asc", game: "asc", owner: "asc", progress: "desc", status: "asc" };
+  let slotOrder = { key: "slot", dir: "asc" };
+  try {
+    const [key, dir] = (localStorage.getItem(SLOT_ORDER_KEY) || "").split(":");
+    if (Object.hasOwn(SLOT_FIRST_WAY, key) && ["asc", "desc"].includes(dir)) slotOrder = { key, dir };
+  } catch { /* private mode: by number */ }
+  // picking the column the list is in order of already turns it around
+  const orderSlots = (key, dir = slotOrder.key !== key ? SLOT_FIRST_WAY[key] : slotOrder.dir === "asc" ? "desc" : "asc") => {
+    slotOrder = { key, dir };
+    try { localStorage.setItem(SLOT_ORDER_KEY, `${key}:${dir}`); } catch { /* for this visit only */ }
+    drawSlots();
+  };
+  // status: who is online, then the others by when they were last seen, then who reached their goal (the first first),
+  // then who released their items
+  const STATUS_RANK = { online: 0, offline: 1, goal: 2, released: 3 };
+  const SLOT_VALUES = {
+    slot: (s) => [s.slot],
+    name: (s) => [s.name],
+    game: (s) => [s.game],
+    owner: (s) => (s.owner ? [s.owner] : null),
+    progress: (s) => (s.type === 1 && s.locations ? [s.checked / s.locations, s.checked] : null),
+    status: (s) => (s.type === 1 ? [STATUS_RANK[s.status] ?? 4,
+      s.status === "offline" ? -(s.last_activity || 0) : s.status === "goal" ? s.goal_at || 0 : s.status === "released" ? s.released_at || 0 : 0] : null),
+  };
+  const compareValues = (a, b) => {
+    for (let i = 0; i < a.length; i++) {
+      const x = a[i], y = b[i];
+      const c = typeof x === "string" ? x.localeCompare(y, undefined, { numeric: true, sensitivity: "base" }) : x - y;
+      if (c) return c;
+    }
+    return 0;
+  };
+  function sortedSlots(slots) {
+    const value = SLOT_VALUES[slotOrder.key], way = slotOrder.dir === "asc" ? 1 : -1;
+    return [...slots].sort((a, b) => {
+      const x = value(a), y = value(b);
+      if (!x || !y) return (!x) - (!y) || a.slot - b.slot;
+      return way * compareValues(x, y) || a.slot - b.slot;
+    });
+  }
+
   function drawSlots() {
-    const rows = game.slots;
+    const rows = sortedSlots(game.slots);
     const labelChars = progressLabelChars(rows.filter((s) => s.type === 1).map((s) => [s.checked, s.locations]));
     // the players get their own files under Connect; whoever runs the game hands out everyone's
-    const heads = ["#", t("Player"), t("Game"), t("Owner"), t("Progress"), t("Status"), manage ? t("Files") : null].filter(Boolean);
+    const columns = [["slot", "#"], ["name", t("Player")], ["game", t("Game")], ["owner", t("Owner")], ["progress", t("Progress")],
+      ["status", t("Status")], manage ? [null, t("Files")] : null].filter(Boolean);
+    const head = ([key, label]) => {
+      if (!key) return h("th", {}, label);
+      const on = slotOrder.key === key;
+      return h("th", { "aria-sort": on ? (slotOrder.dir === "asc" ? "ascending" : "descending") : null },
+        h("button", { class: `sort${on ? ` ${slotOrder.dir}` : ""}`, type: "button", onclick: () => orderSlots(key),
+          title: key === "slot" ? t("Slot number") : null }, label, on ? icon("expand", 12) : null));
+    };
+    const phoneOrder = select([["slot:asc", t("Slot number")], ["name:asc", t("Player, A to Z")], ["name:desc", t("Player, Z to A")],
+      ["game:asc", t("Game, A to Z")], ["game:desc", t("Game, Z to A")], ["owner:asc", t("Owner, A to Z")], ["owner:desc", t("Owner, Z to A")],
+      ["progress:desc", t("Most progress first")], ["progress:asc", t("Least progress first")], ["status:asc", t("By status")]],
+    `${slotOrder.key}:${slotOrder.dir}`);
+    phoneOrder.setAttribute("aria-label", t("Order"));
+    phoneOrder.onchange = () => { const [key, dir] = phoneOrder.value.split(":"); orderSlots(key, dir); };
     clear(slotsHost).append(h("div", { class: "section" },
-      h("div", { class: "section-head" }, h("h2", {}, t("Slots"))),
+      h("div", { class: "section-head" }, h("h2", {}, t("Slots")), h("div", { class: "narrow-only" }, phoneOrder)),
       h("div", { class: "card flush table-wrap" }, h("table", { class: "table" },
-        h("thead", {}, h("tr", {}, heads.map((text) => h("th", {}, text)))),
+        h("thead", {}, h("tr", {}, columns.map(head))),
         h("tbody", {}, rows.map((s) => h("tr", {},
           h("td", { class: "muted" }, s.slot),
           h("td", {}, h("span", { class: "slot-name" }, s.name), s.mine ? [" ", badge(t("you"), "accent")] : null),
@@ -685,12 +778,20 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
       current = slot;
       loaded = "";
       data = null;
+      drawWaiting();
       clear(content).append(h("span", { class: "muted" }, t("Loading…")));
       load();
     }) : null;
     const search = h("input", { class: "input", type: "search", placeholder: t("Filter…"), "aria-label": t("Filter the tracker") });
     const summary = h("div", { class: "muted small" });
     const rulesHost = h("div", { class: "row", style: { gap: "8px 16px" } });
+    const waitingHost = h("div");
+    let waitingPanel = null;
+    const drawWaiting = () => {
+      waitingPanel = slots.find((s) => s.slot === current)?.mine && !game.race_mode ? waitingOnPanel(current) : null;
+      clear(waitingHost).append(waitingPanel ?? "");
+    };
+    drawWaiting();
     const tabs = h("div", { class: "tabs", role: "tablist" });
     const content = h("div");
     const byName = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
@@ -943,6 +1044,7 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
         const fresh = await get(`/api/games/${id}/slots/${current}/tracker`);
         const sig = JSON.stringify(fresh) + game.state;  // the buttons need a running server
         if (!isCurrent() || sig === loaded) return;
+        if (loaded) waitingPanel?.refresh();  // something changed since it was shown
         loaded = sig;
         data = fresh;
         draw();
@@ -958,7 +1060,7 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
     every(10000, () => (panes.tracker.hidden ? null : load()), (fn) => trackerStops.push(fn));
     return h("div", { class: "section" }, h("div", { class: "card stack" },
       h("div", { class: "card-head tracker-head" }, h("h2", {}, manage && !slots.some((s) => s.mine) ? t("Tracker") : t("Your tracker")), picker),
-      summary, rulesHost, h("div", { class: "row spread" }, tabs, h("div", { style: { minWidth: "200px" } }, search)), content,
+      summary, rulesHost, waitingHost, h("div", { class: "row spread" }, tabs, h("div", { style: { minWidth: "200px" } }, search)), content,
       h("p", { class: "muted small" }, t("Read from the server's save, so it can be up to a minute behind the game."))));
   }
   function applyGame(next) {
