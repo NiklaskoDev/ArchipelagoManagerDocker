@@ -1,5 +1,5 @@
 import { h, clear, icon, toast, action, confirmDialog, fmtBytes, fmtDate, setText } from "../util.js";
-import { get, patch, put, post, del, refreshStatus } from "../api.js";
+import { get, patch, put, post, del, refreshStatus, upload } from "../api.js";
 import { pageHeader, field, checkbox, banner, adminTabs, serverOptionsForm, updateBanner, updateStatus, copyField, select, romsCard, deliveryStatus, tlsBanner } from "../components.js";
 import { t, tServer, plural, LANGUAGES } from "../i18n.js";
 
@@ -324,8 +324,58 @@ function backupCard() {
     }
   });
   return h("div", { class: "card stack" }, h("h2", {}, t("Backup of everything")),
-    h("p", { class: "muted small" }, t("One zip of the whole data folder: users, YAMLs, games and their saves, custom AP Worlds, sign-up rounds and the settings. It holds passwords (hashed) and the Discord secrets, so keep it safe. To restore it, stop the container, put the zip's contents into an empty data folder and start the container again.")),
-    h("div", { class: "row" }, make, status));
+    h("p", { class: "muted small" }, t("One zip of the whole data folder: users, YAMLs, games and their saves, custom AP Worlds, sign-up rounds and the settings. It holds passwords (hashed) and the Discord secrets, so keep it safe.")),
+    h("div", { class: "row" }, make, status),
+    restoreRow());
+}
+
+// Putting a backup of everything back: the server checks and unpacks it, then restarts into it; the page waits for the
+// manager to answer as a new start (health's "started") and opens anew, which usually means signing in again.
+function restoreRow() {
+  const picker = h("input", { type: "file", accept: ".zip,application/zip", hidden: true });
+  const button = h("button", { class: "btn danger", type: "button", onclick: () => picker.click() },
+    icon("upload", 14), t("Restore from a backup…"));
+  const status = h("span", { class: "muted small", role: "status" });
+  const health = () => fetch("/api/health", { cache: "no-store" }).then((r) => r.json()).catch(() => null);
+  picker.onchange = async () => {
+    const file = picker.files[0];
+    picker.value = "";
+    if (!file || button.disabled) return;
+    const sure = await confirmDialog(t("Everything here becomes what {file} holds: users, YAMLs, games and their saves, custom AP Worlds, sign-up rounds and the settings. Running servers and generations stop and the manager restarts; then sign in with an account from the backup. The data there is now stays in the data folder, in a folder named before-restore- and the time.", { file: file.name }),
+      { title: t("Restore everything from this backup?"), confirmText: t("Restore everything"), danger: true });
+    if (!sure) return;
+    button.disabled = true;
+    try {
+      const before = (await health())?.started;
+      const result = await upload(`/api/system/restore?name=${encodeURIComponent(file.name)}`, file, (share) => {
+        setText(status, share < 1 ? t("Uploading the backup… {percent} %", { percent: Math.floor(share * 100) })
+          : t("Checking and unpacking the backup…"));
+      });
+      if (!result.restarting) {
+        setText(status, t("The backup is ready. Restart the manager (the container) to put it in place."));
+        return;
+      }
+      setText(status, t("Backup checked. The manager restarts with it…"));
+      const deadline = Date.now() + 5 * 60 * 1000;
+      while (Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        const now = await health();
+        if (now && now.started !== before) {
+          location.hash = "#/";
+          location.reload();
+          return;
+        }
+      }
+      setText(status, t("The manager did not come back. Look at the container's log."));
+    } catch (err) {
+      setText(status, "");
+      toast(err.status === 413 ? t("Something between this page and the manager refused a file this large (a Cloudflare Tunnel takes 100 MB at most). Restore the backup from the manager's address in your network.")
+        : err.message || String(err), "error");
+    } finally {
+      button.disabled = false;
+    }
+  };
+  return h("div", { class: "row" }, button, picker, status);
 }
 
 // Signing in with Discord (OAuth2). The client secret never comes back from the server: the field stays empty and is

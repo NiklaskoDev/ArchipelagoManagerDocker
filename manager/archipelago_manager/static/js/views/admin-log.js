@@ -15,7 +15,7 @@ const ACTIONS = {
   "slot.handover_cancel": () => t("Took back a handover"), "slot.handover_accept": () => t("Took over a slot"),
   "settings.change": () => t("Changed the settings"), "settings.test_notification": () => t("Sent a Discord test message"),
   "settings.host_yaml": () => t("Edited host.yaml"), "system.check_updates": () => t("Checked for updates"),
-  "system.reload_worlds": () => t("Reloaded the worlds"), "system.backup": () => t("Made a backup of everything"), "system.version_install": () => t("Installed an Archipelago version"),
+  "system.reload_worlds": () => t("Reloaded the worlds"), "system.backup": () => t("Made a backup of everything"), "system.restore": () => t("Restored everything from a backup"), "system.version_install": () => t("Installed an Archipelago version"),
   "system.version_remove": () => t("Removed an Archipelago version"), "system.version_cancel": () => t("Stopped installing an Archipelago version"),
   "token.add": () => t("Created an API token"), "token.delete": () => t("Revoked an API token"),
   "user.add": () => t("Added a user"), "user.change": () => t("Changed a user"), "user.delete": () => t("Deleted a user"),

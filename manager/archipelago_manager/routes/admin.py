@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field
 
 from .. import __version__, notify
 from ..archipelago import apbridge, updates, versions
-from ..core import audit, db, settings as app_settings
+from ..core import audit, db, restart, settings as app_settings
 from ..games import backups, tls
 from ..accounts import discord_auth
 from ..core.config import CONFIG
@@ -306,3 +306,39 @@ def download_backup(token: str, _admin: sqlite3.Row = Depends(admin_user)) -> Fi
     name = f"archipelago-manager-{time.strftime('%Y-%m-%d-%H%M')}.zip"
     return FileResponse(path, media_type="application/zip", filename=name,
                         background=BackgroundTask(path.unlink, missing_ok=True))
+
+
+_RESTORE = asyncio.Lock()
+
+
+@router.post("/system/restore")
+async def restore_everything(request: Request, name: str = "", admin: sqlite3.Row = Depends(admin_user)) -> dict:
+    """Puts a backup of everything (the zip as the request's body) in place of all the data. It is checked and unpacked
+    next to the data now and swapped in when the manager starts again (backups.apply_restore), which it does at once
+    where it can (core/restart.py). `name`: the zip's file name, for the log."""
+    if _RESTORE.locked() or restart.requested:
+        raise HTTPException(409, "A restore is already under way")
+    async with _RESTORE:
+        tmp = CONFIG.tmp_dir / f"restore-{secrets.token_hex(8)}.zip"
+        try:
+            written = 0
+            with open(tmp, "wb") as out:
+                async for chunk in request.stream():
+                    out.write(chunk)
+                    written += len(chunk)
+                    if written >= 64 << 20:  # now and then: is there still room?
+                        written = 0
+                        if shutil.disk_usage(CONFIG.data_dir).free < backups.SPACE_MARGIN:
+                            raise HTTPException(507, "The data folder's disk is too full for this backup")
+            found = await asyncio.to_thread(backups.prepare_restore, tmp, by=admin["username"], filename=name[:200])
+        except backups.RestoreError as e:
+            raise HTTPException(e.status, str(e)) from None
+        except OSError as e:
+            raise HTTPException(507, f"The backup could not be unpacked: {e.strerror or e}") from None
+        finally:
+            tmp.unlink(missing_ok=True)
+        audit.note(request, file=name[:200], **found)
+        restarting = restart.possible()
+        if restarting:  # once this answer is on its way
+            asyncio.get_running_loop().call_later(0.5, restart.request)
+        return {**found, "restarting": restarting}

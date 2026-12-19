@@ -19,7 +19,12 @@ Everything lives in the `/config` volume:
 Back up the whole folder. Game saves are written every minute and when a server stops, so stopping the container
 (`docker stop`, allow 30 s) saves everything. Without stopping anything, *Admin → Settings → Backup of everything*
 downloads the folder as one zip, with a consistent copy of the database (`tmp/`, the generated templates and the
-further Archipelago versions are left out: after a restore, *Install again* brings a version back). To restore it, stop the container, put the zip's contents into an empty data folder, and start the container.
+further Archipelago versions are left out: after a restore, *Install again* brings a version back). To restore it,
+*Restore from a backup…* in the same place uploads the zip and restarts the manager with it; the data it replaces
+moves to `before-restore-<date>-<time>/` in the data folder (left out of later backups; delete it once it is not
+needed). For a moment the data folder's disk needs room for the zip and for its unpacked contents. Through a
+Cloudflare Tunnel an upload stops at 100 MB: restore a larger backup from the manager's address in your network, or
+by hand: stop the container, put the zip's contents into an empty data folder, and start the container.
 The zip holds the password hashes, the Discord client secret, the webhook addresses and the key that signs browser
 notifications: keep it as safe as the folder
 itself. The copies under `games/<id>/backups/` protect against mistakes inside

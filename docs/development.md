@@ -37,7 +37,7 @@ DATA_DIR=../data AP_DIR=$PWD/../Archipelago AP_PYTHON=$PWD/../ap-venv/bin/python
 
 | Package | What it does |
 |---|---|
-| `core/` | configuration from the environment, the database, settings, sessions and request guards, the audit log, calendar files |
+| `core/` | configuration from the environment, the database, settings, sessions and request guards, the audit log, calendar files, the restart after a restore |
 | `accounts/` | invite and password-reset links, signing in with Discord, friends, profiles |
 | `archipelago/` | talking to the Archipelago installation (`apbridge.py`, which runs `ap_helper.py`), further versions, custom worlds from GitHub releases, notices of new releases |
 | `configs/` | player YAML files: storing them, reading them as the generator does, who they are shared with, the options form, *Check*, rolling weights |

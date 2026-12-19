@@ -3,20 +3,29 @@
 While a game's save keeps changing, a copy is taken every half hour and the latest 48 are kept, about a day of play.
 A copy is also taken before progress is reset or an older copy is restored, and whenever an admin asks; of those the
 latest 20 are kept.
+
+Also the backup of everything (the whole data folder as one zip) and putting one back (prepare_restore, apply_restore).
 """
 from __future__ import annotations
 
 import calendar
+import json
+import logging
 import os
 import re
+import shutil
 import sqlite3
+import stat
 import time
 import zipfile
 import zlib
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from . import gamepaths
+from ..core import db
 from ..core.config import CONFIG
+
+log = logging.getLogger(__name__)
 
 AUTO_INTERVAL = 30 * 60
 KEEP_AUTO = 48
@@ -133,6 +142,14 @@ def delete(game_id: int, name: str) -> None:
 # and downloaded again from the settings page (versions.py)
 _NOT_KEPT = {"tmp", "templates", "ap-versions"}
 _DATABASE = {"manager.sqlite3", "manager.sqlite3-wal", "manager.sqlite3-shm", "manager.sqlite3-journal"}
+# a restore's own folders: the backup waiting for the next start, and the data it replaced
+PENDING = "restore-pending"
+REPLACED_PREFIX = "before-restore-"
+
+
+def _stays(name: str) -> bool:
+    """Folders at the top of the data folder that backups leave out and a restore leaves where they are."""
+    return name in _NOT_KEPT or name == PENDING or name.startswith(REPLACED_PREFIX)
 
 
 def data_archive(target: Path) -> int:
@@ -152,7 +169,7 @@ def data_archive(target: Path) -> int:
             for root, dirs, files in os.walk(data):
                 here = Path(root).relative_to(data)
                 if here == Path("."):
-                    dirs[:] = [d for d in dirs if d not in _NOT_KEPT]
+                    dirs[:] = [d for d in dirs if not _stays(d)]
                 dirs.sort()
                 for name in sorted(files):
                     path = Path(root) / name
@@ -165,3 +182,149 @@ def data_archive(target: Path) -> int:
     finally:
         copy.unlink(missing_ok=True)
     return target.stat().st_size
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+# putting a backup of everything back: the zip is checked and unpacked into the data folder (restore-pending/) while the
+# manager runs, and swapped in for the data at its next start, before anything opens the database
+# ----------------------------------------------------------------------------------------------------------------------
+_PLAN = ".restore.json"   # in restore-pending/: who restored which file; written last, so its presence means complete
+_MOVED = ".restore-moved"  # in restore-pending/: the old data is out of the way
+SPACE_MARGIN = 256 * 1024 * 1024  # left free for the database, the logs and the game servers
+
+
+class RestoreError(Exception):
+    def __init__(self, message: str, status: int = 400):
+        super().__init__(message)
+        self.status = status
+
+
+def _members(zf: zipfile.ZipFile) -> list[tuple[zipfile.ZipInfo, PurePosixPath]]:
+    """The zip's entries and where each goes in the data folder. A zip of the folder itself rather than of its contents
+    has everything one folder down, which is left out of the path. What backups never hold is skipped, as are links."""
+    names = {info.filename for info in zf.infolist()}
+    prefix = ""
+    if "manager.sqlite3" not in names:
+        tops = {name.split("/", 1)[0] for name in names}
+        if len(tops) == 1 and f"{next(iter(tops))}/manager.sqlite3" in names:
+            prefix = f"{next(iter(tops))}/"
+    members = []
+    for info in zf.infolist():
+        if not info.filename.startswith(prefix) or info.filename == prefix:
+            continue
+        name = info.filename[len(prefix):]
+        path = PurePosixPath(name)
+        if "\\" in name or path.is_absolute() or ".." in path.parts:
+            raise RestoreError("This zip has files that would land outside the data folder")
+        if stat.S_ISLNK(info.external_attr >> 16) or _stays(path.parts[0]) or path.parts[0] in (_PLAN, _MOVED) \
+                or name == "manager.sqlite3-shm":  # rebuilt from the database and its -wal
+            continue
+        members.append((info, path))
+    if not any(path == PurePosixPath("manager.sqlite3") for _info, path in members):
+        raise RestoreError("This zip is not a backup of everything: it has no manager.sqlite3")
+    return members
+
+
+def _check_database(path: Path) -> dict:
+    """What the backup's database holds, once it is sure to be the manager's and readable by this version of it."""
+    try:
+        conn = sqlite3.connect(path, isolation_level=None)  # a -wal next to it (a zip made by hand) is taken in
+        try:
+            if conn.execute("PRAGMA quick_check").fetchone()[0] != "ok":
+                raise RestoreError("The database in this backup is damaged")
+            version = conn.execute("PRAGMA user_version").fetchone()[0]
+            tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+            if not version or not {"users", "games"} <= tables:
+                raise RestoreError("This zip is not a backup of everything: its database is not the manager's")
+            if version > db.SCHEMA_VERSION:
+                raise RestoreError(f"This backup comes from a newer version of the manager (database version {version}, "
+                                   f"this one reads up to {db.SCHEMA_VERSION}). Update the manager first.")
+            count = lambda sql: conn.execute(sql).fetchone()[0]  # noqa: E731
+            return {"users": count("SELECT count(*) FROM users"), "games": count("SELECT count(*) FROM games"),
+                    "configs": count("SELECT count(*) FROM configs") if "configs" in tables else 0}
+        finally:
+            conn.close()
+    except sqlite3.DatabaseError:
+        raise RestoreError("The database in this backup cannot be read") from None
+
+
+def prepare_restore(archive: Path, *, by: str, filename: str) -> dict:
+    """Checks a backup of everything and unpacks it into restore-pending/, to take the data's place at the next start
+    (apply_restore). Returns what it holds: how many users, games and configs. Raises RestoreError."""
+    pending = CONFIG.data_dir / PENDING
+    shutil.rmtree(pending, ignore_errors=True)
+    try:
+        zf = zipfile.ZipFile(archive)
+    except (zipfile.BadZipFile, OSError):
+        raise RestoreError("This is not a zip file") from None
+    with zf:
+        members = _members(zf)
+        needed = sum(info.file_size for info, _path in members)
+        if needed + SPACE_MARGIN > shutil.disk_usage(CONFIG.data_dir).free:
+            raise RestoreError(f"Unpacking this backup takes {needed // 2**20} MB, more than the data folder's disk has "
+                               f"free. Make room and try again.", 507)
+        pending.mkdir()
+        root = pending.resolve()
+        try:
+            for info, path in members:
+                target = pending.joinpath(*path.parts)
+                if not target.resolve().is_relative_to(root):
+                    raise RestoreError("This zip has files that would land outside the data folder")
+                if info.is_dir():
+                    target.mkdir(parents=True, exist_ok=True)
+                    continue
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with zf.open(info) as source, open(target, "wb") as out:
+                    shutil.copyfileobj(source, out, 1 << 20)
+                # the times stay: they tell when a save or a copy of it was written (listing() above)
+                written = time.mktime((*info.date_time, 0, 0, -1))
+                os.utime(target, (written, written))
+            found = _check_database(pending / "manager.sqlite3")
+            plan = pending / f"{_PLAN}.tmp"
+            plan.write_text(json.dumps({"by": by, "file": filename, "at": time.time(), **found}), encoding="utf-8")
+            plan.replace(pending / _PLAN)
+        except zipfile.BadZipFile as e:
+            shutil.rmtree(pending, ignore_errors=True)
+            raise RestoreError(f"This zip is damaged: {e}") from None
+        except BaseException:
+            shutil.rmtree(pending, ignore_errors=True)
+            raise
+    return found
+
+
+def restore_waiting() -> bool:
+    return (CONFIG.data_dir / PENDING / _PLAN).is_file()
+
+
+def apply_restore() -> dict | None:
+    """At startup, before the database is opened: a backup that prepare_restore made ready takes the place of the data.
+    What it replaces moves into before-restore-<time>/ in the data folder, to be deleted by hand once it is not needed.
+    Every step is a rename; a start cut short on the way carries on where it stopped. Returns the plan (who restored
+    which file, and the folder the old data went to), or None when there was nothing to restore."""
+    data = CONFIG.data_dir
+    pending = data / PENDING
+    if not pending.is_dir():
+        return None
+    if not (pending / _PLAN).is_file():  # unpacking was cut short
+        shutil.rmtree(pending, ignore_errors=True)
+        return None
+    plan = json.loads((pending / _PLAN).read_text(encoding="utf-8"))
+    if "kept_in" not in plan:
+        plan["kept_in"] = REPLACED_PREFIX + time.strftime("%Y-%m-%d-%H%M%S")
+        tmp = pending / f"{_PLAN}.tmp"
+        tmp.write_text(json.dumps(plan), encoding="utf-8")
+        tmp.replace(pending / _PLAN)
+    if not (pending / _MOVED).exists():
+        aside = data / plan["kept_in"]
+        aside.mkdir(exist_ok=True)
+        for entry in sorted(data.iterdir()):
+            if not _stays(entry.name):
+                entry.rename(aside / entry.name)
+        (pending / _MOVED).touch()
+    for entry in sorted(pending.iterdir()):
+        if entry.name not in (_PLAN, _MOVED):
+            entry.rename(data / entry.name)
+    shutil.rmtree(pending)
+    log.warning("Restored everything from the backup %s (by %s); the data it replaced is in %s",
+                plan.get("file") or "?", plan.get("by"), data / plan["kept_in"])
+    return plan
