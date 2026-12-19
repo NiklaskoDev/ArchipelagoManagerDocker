@@ -49,6 +49,17 @@ MESSAGES = {
     "Everyone is done with {game}": "Alle sind mit {game} fertig",
     "{goals} of {n} players reached their goal, the others released their items.":
         "{goals} von {n} Spielern haben ihr Ziel erreicht, die anderen haben ihre Gegenstände freigegeben.",
+    # the recap in the message that everyone is done (rooms._recap_fields)
+    "Items found": "Gefundene Gegenstände",
+    "{n}, {others} of them for others": "{n}, davon {others} für andere",
+    "Gave the others the most": "Hat den anderen am meisten gegeben",
+    "Hints used": "Genutzte Hinweise",
+    "First goal": "Erstes Ziel",
+    "{player} after {time}": "{player} nach {time}",
+    "Longest without a check": "Am längsten ohne Check",
+    "{player}: {time}": "{player}: {time}",
+    "Slowest sphere": "Langsamste Sphäre",
+    "Sphere {n}, {time} after the one before": "Sphäre {n}, {time} nach der davor",
     # a player says they are stuck
     "{player} is stuck": "{player} hängt fest",
     "In {game}: {note}": "In {game}: {note}",

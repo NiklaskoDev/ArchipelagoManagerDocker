@@ -142,6 +142,13 @@ def received_times(game_id: int, receiver: str) -> dict[tuple[str, str], float]:
     return sent.get(receiver, {})
 
 
+def found_times(game_id: int) -> dict[tuple[str, str], float]:
+    """When each location was checked, by the player whose world it is in and its name, from the same index as
+    received_times (the server's log has every item found, also those of a player's own)."""
+    received_times(game_id, "")  # reads the index, if it was not read yet
+    return {key: at for sent in _SENT.get(game_id, {}).values() for key, at in sent.items()}
+
+
 def releases(game_id: int) -> list[tuple[str, float]]:
     """Every release in the feed's files, oldest first: who (as the server's log names them) and when."""
     found = []

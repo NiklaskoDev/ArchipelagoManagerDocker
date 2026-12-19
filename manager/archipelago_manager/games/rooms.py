@@ -965,7 +965,7 @@ class RoomManager:
         if not game:
             return
         await self._announce_found_hints(game_id, game["name"], state, seen[1])
-        self._announce_goals(game_id, game["name"], _goals(state), self._seen[game_id][0], seen[0])
+        await self._announce_goals(game_id, game["name"], _goals(state), self._seen[game_id][0], seen[0])
 
     async def _announce_found_hints(self, game_id: int, game_name: str, state: dict,
                                     checked_before: dict[int, set[int]]) -> None:
@@ -1035,9 +1035,10 @@ class RoomManager:
                                   [items[receiving, h[3]] for h in hints], players.get(hints[0][1], "?"),
                                   locations[hints[0][1], hints[0][2]])
 
-    def _announce_goals(self, game_id: int, game_name: str, goals: set[int], done: set[int], known: set[int]) -> None:
+    async def _announce_goals(self, game_id: int, game_name: str, goals: set[int], done: set[int],
+                              known: set[int]) -> None:
         """Announces the players who reached their goal since the last look (`known`: who was done then), and everyone
-        being done. A release is no news of its own: the activity shows it."""
+        being done, with the game's recap. A release is no news of its own: the activity shows it."""
         new = done - known
         if not new:
             return
@@ -1065,12 +1066,13 @@ class RoomManager:
                                   name=notify.md(game_name)),
                         url=url, fields=fields, color="success", game_id=game_id)
         if players.keys() <= done and not players.keys() <= known:
-            fields = None
+            fields = []
             last = max((history.done_time(p) or 0) for p in players.values())
             if race and last >= race:
                 fields = [(notify.tr("Time"), notify.race_time(last - race), True)]
             elif game and game["play_started_at"] and game["finished_at"]:
                 fields = [(notify.tr("Time"), notify.duration(game["finished_at"] - game["play_started_at"]), True)]
+            fields += await _recap_fields(game_id, race is not None)
             reached = len(players.keys() & goals)
             if reached == len(players):
                 title = notify.tr("Everyone finished {game}!", game=game_name)
@@ -1080,6 +1082,42 @@ class RoomManager:
                 text = notify.tr("{goals} of {n} players reached their goal, the others released their items.",
                                  goals=reached, n=len(players))
             notify.emit("player_goal", title, text, url=url, fields=fields, color="success", game_id=game_id)
+
+
+async def _recap_fields(game_id: int, race: bool) -> list[tuple[str, str, bool]]:
+    """The recap of a game that is over (recap.py), for the message that everyone is done."""
+    from . import recap  # it reads the rooms
+    try:
+        summary = await recap.recap(game_id)
+    except apbridge.APBridgeError as e:
+        log.warning("Game %s: no recap: %s", game_id, e)
+        return []
+    except Exception:  # noqa: BLE001 - the message that everyone is done goes out all the same
+        log.exception("Game %s: the recap failed", game_id)
+        return []
+    if not summary:
+        return []
+    span = notify.race_time if race else notify.duration
+    fields = [(notify.tr("Items found"), notify.tr("{n}, {others} of them for others", n=summary["found"],
+                                                   others=summary["for_others"]), True)]
+    if summary["generous"]:
+        fields.append((notify.tr("Gave the others the most"), notify.tr(
+            "{player}: {n}", player=notify.md(summary["generous"]["name"]), n=summary["generous"]["count"]), True))
+    fields.append((notify.tr("Hints used"), str(summary["hints"]), True))
+    first = summary["first_goal"]
+    if first and first["after"] is not None:
+        fields.append((notify.tr("First goal"), notify.tr("{player} after {time}", player=notify.md(first["name"]),
+                                                          time=span(first["after"])), True))
+    waits = [p for p in summary["players"] if p["longest_wait"]]
+    if waits:
+        longest = max(waits, key=lambda p: p["longest_wait"])
+        fields.append((notify.tr("Longest without a check"), notify.tr(
+            "{player}: {time}", player=notify.md(longest["name"]), time=notify.duration(longest["longest_wait"])), True))
+    if summary["slowest"]:
+        fields.append((notify.tr("Slowest sphere"), notify.tr("Sphere {n}, {time} after the one before",
+                                                              n=summary["slowest"]["sphere"],
+                                                              time=notify.duration(summary["slowest"]["after"])), True))
+    return fields
 
 
 def _goals(state: dict) -> set[int]:

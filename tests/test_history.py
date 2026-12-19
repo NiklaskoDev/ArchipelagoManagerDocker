@@ -157,6 +157,59 @@ def test_a_player_who_released_their_items_is_done(admin, make_user, discord):
     admin.delete(f"/api/games/{gid}")
 
 
+def test_a_game_that_is_over_has_a_recap(admin, make_user, discord):
+    """Once everyone is done: how long it took, the items found and given away, the hints, the goals and the longest
+    stretches without a check, on the game's page and in the message that everyone is done."""
+    _ann_name, ann = make_user("ann")
+    gid, _job = make_game(admin, names=("Giver", "Taker"), owners={"Giver": ann})
+    assert ann.get(f"/api/games/{gid}/recap").status_code == 404  # not over yet
+    admin.post(f"/api/games/{gid}/start")
+    port = wait_state(admin, gid, "running")["port"]
+    with APClient(port, "Giver", "ChecksFinder") as client:
+        client.check(4)
+        time.sleep(1)
+    save_now(admin, gid)
+    reach_goal(port, "Taker", "APQuest")  # release "auto": what was left in Taker's world goes out with the goal
+    save_now(admin, gid)
+    wait_for(lambda: slot_of(admin.get(f"/api/games/{gid}").json(), "Taker")["goal_at"], timeout=60, message="the goal")
+    time.sleep(1)
+    assert admin.post(f"/api/games/{gid}/command", json={"command": "/release Giver"}).status_code == 200
+    game = wait_for(lambda: (g := admin.get(f"/api/games/{gid}").json())["finished_at"] and g, timeout=30,
+                    message="the game to finish")
+    save_now(admin, gid)
+
+    r = ann.get(f"/api/games/{gid}/recap")
+    assert r.status_code == 200, r.text
+    recap = r.json()
+    # every location was checked in the end, by playing or by a release
+    placements = [p for player in ("Giver", "Taker")
+                  for p in admin.get(f"/api/games/{gid}/spoiler", params={"player": player}).json()["items"] if p["location"]]
+    assert recap["found"] == len(placements) == sum(s["locations"] for s in game["slots"] if s["type"] == 1)
+    given = {}
+    for p in placements:
+        if p["finder"] != p["receiver"]:
+            given[p["finder"]] = given.get(p["finder"], 0) + 1
+    assert recap["for_others"] == sum(given.values())
+    most = max(given.values())
+    assert recap["generous"]["count"] == most and given[recap["generous"]["name"]] == most
+    assert {p["name"]: p["for_others"] for p in recap["players"]} == {"Giver": given.get("Giver", 0), "Taker": given.get("Taker", 0)}
+    assert recap["hints"] == sum(s["hints_used"] for s in game["slots"])
+    assert recap["first_goal"]["name"] == "Taker" and recap["first_goal"]["after"] >= 0
+    assert recap["last_goal"] is None  # one goal: the first is the last
+    assert recap["duration"] > 0 and recap["race"] is False
+    assert all(p["longest_wait"] is not None and p["longest_wait"] >= 0 for p in recap["players"])
+    assert recap["slowest"] is None or recap["slowest"]["sphere"] > 1
+    # the same in the message that everyone is done
+    done = discord.wait_for("Everyone is done with")
+    fields = {f["name"]: f["value"] for f in done["fields"]}
+    assert fields["Items found"] == f"{recap['found']}, {recap['for_others']} of them for others"
+    assert fields["Gave the others the most"] == f"{recap['generous']['name']}: {recap['generous']['count']}"
+    assert fields["Hints used"] == str(recap["hints"]) and fields["First goal"].startswith("Taker after ")
+    assert "Longest without a check" in fields
+    admin.post(f"/api/games/{gid}/stop")
+    admin.delete(f"/api/games/{gid}")
+
+
 def test_moving_a_game_to_the_archive_stops_it_and_an_aborted_one_comes_back(admin, make_user):
     _name, ann = make_user("ann")
     before = admin.get("/api/system").json()

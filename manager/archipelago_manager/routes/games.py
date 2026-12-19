@@ -13,7 +13,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPExcepti
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-from ..games import activity, backups, gamepaths, gamestore, ggimport, history, holding, reminders, schedule, spectate, tls, visits, textclient, waiting
+from ..games import activity, backups, gamepaths, gamestore, ggimport, history, holding, recap, reminders, schedule, spectate, tls, visits, textclient, waiting
 from ..accounts import friends
 from ..archipelago import apbridge, versions
 from ..core import audit, db, ics, settings as app_settings
@@ -996,6 +996,16 @@ async def game_spheres(game_id: int, known: str = "", user: sqlite3.Row = Depend
     if known == version:
         return {"version": version, "unchanged": True}
     return {"version": version, **data}
+
+
+@router.get("/games/{game_id}/recap")
+async def game_recap(game_id: int, user: sqlite3.Row = Depends(current_user)) -> dict:
+    """How a game that is over went (recap.py), for everyone who sees it, like its results."""
+    get_game(game_id, user)
+    result = await recap.recap(game_id)
+    if result is None:
+        raise HTTPException(404, "No recap: the game is not over, or its server never ran here")
+    return result
 
 
 SPOILER_SHOWN = 200  # items per search; more are narrowed down by searching more precisely
