@@ -62,12 +62,16 @@ DEFAULTS: dict[str, Any] = {
     # certificate's file. Empty: games are served unencrypted.
     "tls_cert": CONFIG.tls_cert,
     "tls_key": CONFIG.tls_key,
+    # Game covers (archipelago/covers.py): looked up on the internet, from SteamGridDB with a key, else from Wikipedia
+    "cover_lookup": True,
+    "steamgriddb_key": "",  # never sent to the browser; see public_settings()
 }
 LANGUAGES = ("en", "de", "fr", "nl")
 
 _BOOL_KEYS = {"discord_login", "discord_signup", "notify_mentions",
               "allow_registration", "users_can_start_rooms", "users_can_generate", "users_can_upload_apworlds",
-              "auto_restart_crashed"}
+              "auto_restart_crashed", "cover_lookup"}
+_SECRETS = ("discord_client_secret", "steamgriddb_key")
 
 
 class SettingsError(ValueError):
@@ -160,9 +164,10 @@ def _read() -> dict[str, Any]:
 
 
 def public_settings(values: dict[str, Any]) -> dict[str, Any]:
-    """Settings as an admin's browser may see them: without the Discord client secret, only whether one is set."""
-    return {**{k: v for k, v in values.items() if k != "discord_client_secret"},
-            "discord_client_secret_set": bool(values["discord_client_secret"])}
+    """Settings as an admin's browser may see them: without the secrets (the Discord client secret, the SteamGridDB
+    key), only whether each is set."""
+    return {**{k: v for k, v in values.items() if k not in _SECRETS},
+            **{f"{key}_set": bool(values[key]) for key in _SECRETS}}
 
 
 def discord_login_ready(values: dict[str, Any] | None = None) -> bool:
@@ -207,6 +212,10 @@ def update_settings(patch: dict[str, Any]) -> dict[str, Any]:
         elif key == "discord_client_secret":
             if not isinstance(value, str) or len(value) > 200 or not re.fullmatch(r"[\x21-\x7e]*", value):
                 raise SettingsError("That is not a valid client secret")
+        elif key == "steamgriddb_key":
+            value = value.strip() if isinstance(value, str) else value
+            if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9]{0,100}", value):
+                raise SettingsError("That is not a SteamGridDB API key: it is letters and digits")
         elif key in ("tls_cert", "tls_key"):
             if not isinstance(value, str) or len(value) > 1024 or "\x00" in value:
                 raise SettingsError("Enter the path of the file in the container, e.g. /config/tls/fullchain.pem")

@@ -31,6 +31,31 @@ Games that are not part of Archipelago itself come as `.apworld` files.
 > **An `.apworld` is code that runs on your server.** Only install files from sources you trust. This is why users
 > can only submit, never install.
 
+## Game covers
+
+*Custom AP Worlds* shows every game with its cover; the switch next to the search shows the compact list of names
+instead (each browser keeps the choice). Generate's game groups and the *Most played* list on profiles show them small.
+
+- **Where they come from:** the server looks each game up once, in the background, when the list of games is opened:
+  on [SteamGridDB](https://www.steamgriddb.com) first when an API key is set, else (or when SteamGridDB knows nothing)
+  on English Wikipedia, as the picture of the game's article. It keeps the picture in the data folder (`covers/`) and
+  serves it itself, so players' browsers never contact either site. A game with no cover shows its initials on a
+  colour of its own. A game nothing was found for is tried again after a week, one whose lookup got no answer after an
+  hour.
+- **SteamGridDB key** (optional, *Admin → Settings → Game covers*): sign in on steamgriddb.com, *Preferences → API*,
+  and paste the key. SteamGridDB has box art for far more games than Wikipedia, also for romhacks and fan games. The
+  key is kept like the Discord client secret: never shown again, and part of the backup zip. Changing it looks up all
+  covers again.
+- **Choosing a cover:** an administrator opens the picture button on a game's cover. The dialog searches both sites
+  (with the name, or another), and a click on a result makes it the cover; *Upload a picture…* takes a JPEG, PNG, WebP
+  or GIF of up to 4 MB, and *No picture* shows the initials. A chosen cover stays when covers are looked up again;
+  *Look it up again* in the dialog hands the game back to the automatic lookup.
+- **Off:** *Look up a cover for each game* off stops all lookups; covers already kept, and the chosen ones, stay.
+  The server then contacts neither site.
+
+Covers belong to their publishers and artists. They are shown here as a picture of the game, as on SteamGridDB and
+Wikipedia themselves; keep that in mind before putting the manager where anyone can see it.
+
 ## Games that need a base ROM
 
 Some games need their original ROM on the server to *generate*. With Archipelago 0.6.8 these are A Link to the Past,

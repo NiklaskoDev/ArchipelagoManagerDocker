@@ -6,6 +6,7 @@ import { get } from "../api.js";
 import { badge, empty, progressBar, progressLabelChars } from "../components.js";
 import { t, plural, locale } from "../i18n.js";
 import { avatar, friendControl, roleBadge } from "../people.js";
+import { loadCovers, cover } from "../covers.js";
 
 const OUTCOMES = () => ({ playing: badge(t("Playing"), "accent"), finished: badge(t("Finished"), "ok"), aborted: badge(t("Aborted"), "muted") });
 const number = (n) => n.toLocaleString(locale);
@@ -18,7 +19,7 @@ export default async function render({ root, params, isCurrent, setTitle }) {
   root.append(host);
 
   async function load() {
-    const p = await get(`/api/profiles/${encodeURIComponent(name)}`);
+    const [p] = await Promise.all([get(`/api/profiles/${encodeURIComponent(name)}`), loadCovers()]);
     if (!isCurrent()) return;
     setTitle(p.username);
     draw(p);
@@ -68,7 +69,7 @@ export default async function render({ root, params, isCurrent, setTitle }) {
       // with the slots that reached their goal as its solid part
       h("div", { class: "section" }, h("div", { class: "section-head" }, h("h2", {}, t("Most played"))),
         p.worlds.length ? h("div", { class: "card stack tight" }, p.worlds.map((w) => h("div", { class: "world-bar" },
-          h("span", { class: "world-name" }, w.game),
+          h("span", { class: "world-name with-cover" }, cover(w.game, "cover-sm"), h("span", {}, w.game)),
           h("div", { class: "world-amount", "aria-hidden": "true" },
             h("div", { class: "world-slots", style: { width: `${percent(w.slots, most)}%` } },
               h("div", { class: "world-goals", style: { width: `${percent(w.goals, w.slots)}%` } }))),

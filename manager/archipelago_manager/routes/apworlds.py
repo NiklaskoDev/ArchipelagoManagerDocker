@@ -18,7 +18,7 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse
 
-from ..archipelago import apbridge
+from ..archipelago import apbridge, covers
 from ..core import audit, db, settings as app_settings
 from .. import notify
 from ..core.config import CONFIG
@@ -254,6 +254,7 @@ def list_worlds(_user: sqlite3.Row = Depends(current_user)) -> dict:
     can play it with their own Archipelago."""
     games = apbridge.installed_games()
     library = {r["game"]: r["id"] for r in db.query("SELECT id, game FROM apworlds WHERE status = 'installed'")}
+    covers.warm(sorted(games, key=str.lower))  # the covers not looked up yet, for the next time
     return {
         "ap_version": apbridge.ap_version(),
         "available": apbridge.STATE.info is not None,

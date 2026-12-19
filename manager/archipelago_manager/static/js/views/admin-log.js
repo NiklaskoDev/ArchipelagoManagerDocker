@@ -23,6 +23,7 @@ const ACTIONS = {
   "user.join": () => t("Joined with an invite link"), "user.reset_link": () => t("Made a link to set a new password"),
   "user.password_reset": () => t("Set a new password with a link"),
   "apworld.add": () => t("Added a custom game"), "apworld.approve": () => t("Approved a custom game"), "apworld.delete": () => t("Removed a custom game"),
+  "apworld.cover": () => t("Changed a game's cover"), "apworld.covers_again": () => t("Had all covers looked up again"),
   "source.add": () => t("Added a GitHub repository"), "source.approve": () => t("Approved a GitHub repository"),
   "source.update": () => t("Installed a new release"), "source.check": () => t("Checked for a new release"), "source.delete": () => t("Removed a GitHub repository"),
   "config.change": () => t("Changed a YAML"), "config.delete": () => t("Deleted a YAML"), "config.share": () => t("Shared or stopped sharing a YAML"),

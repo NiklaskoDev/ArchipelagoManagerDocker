@@ -75,6 +75,10 @@ class Config:
     push_services: tuple[str, ...]
     # How long the items a player gets while not playing are gathered before a browser notification tells them (push.py)
     push_item_seconds: int
+    # Where game covers are looked up (archipelago/covers.py): SteamGridDB's API, with an administrator's key, and
+    # Wikipedia's (replaced by a fake in tests)
+    steamgriddb_api: str
+    wikipedia_api: str
 
     # --- derived paths -------------------------------------------------------------------------------------------
     @property
@@ -105,9 +109,13 @@ class Config:
     def tmp_dir(self) -> Path:
         return self.data_dir / "tmp"
 
+    @property
+    def covers_dir(self) -> Path:
+        return self.data_dir / "covers"
+
     def ensure_dirs(self) -> None:
         for path in (self.data_dir, self.configs_dir, self.games_dir, self.apworlds_dir, self.jobs_dir,
-                     self.templates_dir, self.tmp_dir, self.ap_data_home):
+                     self.templates_dir, self.tmp_dir, self.covers_dir, self.ap_data_home):
             path.mkdir(parents=True, exist_ok=True)
 
 
@@ -146,6 +154,8 @@ def load_config() -> Config:
             "PUSH_SERVICES", "fcm.googleapis.com,android.googleapis.com,push.services.mozilla.com,push.apple.com,"
                              "notify.windows.com").split(",") if entry.strip()),
         push_item_seconds=max(1, _int("PUSH_ITEM_SECONDS", 60)),
+        steamgriddb_api=os.environ.get("STEAMGRIDDB_API_URL", "https://www.steamgriddb.com/api/v2").rstrip("/"),
+        wikipedia_api=os.environ.get("WIKIPEDIA_API_URL", "https://en.wikipedia.org/w/api.php"),
     )
 
 

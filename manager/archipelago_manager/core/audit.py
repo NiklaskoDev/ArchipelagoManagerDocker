@@ -73,6 +73,9 @@ ACTIONS: dict[tuple[str, str], str] = {
     ("POST", "/api/apworlds"): "apworld.add",
     ("POST", "/api/apworlds/{apworld_id}/approve"): "apworld.approve",
     ("DELETE", "/api/apworlds/{apworld_id}"): "apworld.delete",
+    ("PUT", "/api/covers"): "apworld.cover",
+    ("POST", "/api/covers/upload"): "apworld.cover",
+    ("POST", "/api/covers/look-again"): "apworld.covers_again",
     ("POST", "/api/apworld-sources"): "source.add",
     ("POST", "/api/apworld-sources/{source_id}/approve"): "source.approve",
     ("POST", "/api/apworld-sources/{source_id}/update"): "source.update",
@@ -104,7 +107,7 @@ SKIP = {("POST", "/api/configs"), ("POST", "/api/configs/text"), ("POST", "/api/
         ("POST", "/api/games/{game_id}/wake"), ("POST", "/api/games/{game_id}/visit"),
         ("PUT", "/api/games/{game_id}/slots/{slot}/status"), ("PUT", "/api/games/{game_id}/slots/{slot}/hints/{finder}/{location}"),
         ("POST", "/api/configs/form/read"), ("POST", "/api/configs/form/write"), ("POST", "/api/configs/roll"),
-        ("POST", "/api/configs/check"),
+        ("POST", "/api/configs/check"), ("POST", "/api/covers/search"),
         ("POST", "/api/signups/{signup_id}/entries"), ("POST", "/api/signups/{signup_id}/entries/{entry_id}/refresh"),
         ("POST", "/api/signups/{signup_id}/mystery-entries"), ("POST", "/api/mystery-weights")}
 # Recorded for everyone, not only administrators

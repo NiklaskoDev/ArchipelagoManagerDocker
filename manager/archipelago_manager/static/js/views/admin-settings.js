@@ -26,15 +26,17 @@ export default async function render({ root, cleanup }) {
   const discord = notificationsCard(settings);
   const login = discordLoginCard(settings, siteUrl);
   const encryption = tlsCard(settings);
+  const covers = coversCard(settings);
   useThisPage.onclick = () => { siteUrl.value = location.origin; login.siteChanged(); };
   const saveSettings = h("button", { class: "btn primary", type: "button" }, t("Save settings"));
   saveSettings.onclick = action(async () => {
     const body = { public_host: publicHost.value.trim(), site_url: siteUrl.value.trim(), default_server_options: rules.read(),
-      remind_days: Number(remindDays.value || 0), ...discord.read(), ...login.read(), ...encryption.read() };
+      remind_days: Number(remindDays.value || 0), ...discord.read(), ...login.read(), ...encryption.read(), ...covers.read() };
     for (const [key, box] of Object.entries(toggles)) body[key] = box.input.checked;
     const saved = await patch("/api/settings", body);
     discord.drawStatus(saved.notify_status);
     login.saved(saved);
+    covers.saved(saved);
     encryption.drawStatus(saved.tls_status);
     refreshStatus().catch(() => {});  // what players may ask to be mentioned for, in the user menu
     toast(t("Settings saved"), "success");
@@ -118,6 +120,7 @@ export default async function render({ root, cleanup }) {
           t("For every game that does not set its own: a player who has not played for this many days while the others play on is reminded on their dashboard and on Discord, up to three times. 0 turns it off."))),
       login.node,
       discord.node,
+      covers.node,
       romsCard(),
       backupCard(),
       versionsCard(cleanup),
@@ -426,6 +429,44 @@ function discordLoginCard(settings, siteUrl) {
     drawSecretHint(values.discord_client_secret_set);
   };
   return { node, read, saved, siteChanged };
+}
+
+// Game covers (archipelago/covers.py): looked up on Wikipedia, and first on SteamGridDB with an API key. Like the Discord
+// secret, the key never comes back from the server and is only sent when something is typed.
+function coversCard(settings) {
+  const enabled = checkbox(t("Look up a cover for each game"), settings.cover_lookup,
+    t("The server asks SteamGridDB (with a key) and Wikipedia for a picture of each game and keeps it in the data folder. Players' browsers only ever load covers from this server. Off: no lookups; covers already kept, and the ones an administrator chose, stay."));
+  const key = h("input", { class: "input", type: "password", autocomplete: "new-password", spellcheck: false });
+  const keyHint = h("span");
+  const drawKeyHint = (isSet) => {
+    key.placeholder = isSet ? "••••••••••••" : "";
+    setText(keyHint, isSet ? t("Saved, and never shown again. Type a new one to replace it.") : t("Not saved yet."));
+  };
+  drawKeyHint(settings.steamgriddb_key_set);
+  const status = h("span", { class: "muted small", role: "status" });
+  const again = h("button", { class: "btn", type: "button", onclick: action(async () => {
+    const r = await post("/api/covers/look-again");
+    setText(status, plural(r.forgotten, "{n} cover is looked up again when Custom AP Worlds is opened next.",
+      "{n} covers are looked up again when Custom AP Worlds is opened next."));
+  }) }, icon("restart", 14), t("Look up all covers again"));
+  const node = h("div", { class: "card stack" }, h("h2", {}, t("Game covers")),
+    h("p", { class: "muted small" }, t("Custom AP Worlds shows a cover for each game, and Generate and profiles show them small. An administrator can choose another picture for any game, upload one, or show none, with the button on its cover.")),
+    enabled,
+    h("form", { class: "form-grid", onsubmit: (e) => e.preventDefault() },
+      field(t("SteamGridDB API key"), key, keyHint)),
+    h("p", { class: "muted small" }, t("Optional. SteamGridDB has box art for most games, also for romhacks and fan games. Sign in on steamgriddb.com, then copy the key under Preferences → API. Without one, covers come from Wikipedia, which knows fewer games.")),
+    h("div", { class: "row" }, again, status),
+    h("p", { class: "muted small" }, t("Leaves the covers an administrator chose. Changing the key does this by itself.")));
+  const read = () => {
+    const body = { cover_lookup: enabled.input.checked };
+    if (key.value) body.steamgriddb_key = key.value.trim();
+    return body;
+  };
+  const saved = (values) => {
+    key.value = "";
+    drawKeyHint(values.steamgriddb_key_set);
+  };
+  return { node, read, saved };
 }
 
 function action2(fn) {

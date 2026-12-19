@@ -16,7 +16,7 @@ from starlette.background import BackgroundTask
 from pydantic import BaseModel, Field
 
 from .. import __version__, notify
-from ..archipelago import apbridge, updates, versions
+from ..archipelago import apbridge, covers, updates, versions
 from ..core import audit, db, restart, settings as app_settings
 from ..games import backups, tls
 from ..accounts import discord_auth
@@ -60,6 +60,8 @@ class SettingsPatch(BaseModel):
     discord_guild_id: str | None = Field(default=None, max_length=64)
     tls_cert: str | None = Field(default=None, max_length=1024)
     tls_key: str | None = Field(default=None, max_length=1024)
+    cover_lookup: bool | None = None
+    steamgriddb_key: str | None = Field(default=None, max_length=100)
 
 
 @router.patch("/settings")
@@ -75,6 +77,8 @@ def write_settings(body: SettingsPatch, request: Request, _admin: sqlite3.Row = 
     except (app_settings.SettingsError, tls.TLSError) as e:
         raise HTTPException(400, str(e)) from None
     audit.note(request, changed=sorted(key for key in updated if updated[key] != before.get(key)))
+    if updated["steamgriddb_key"] != before["steamgriddb_key"]:
+        covers.forget_found()  # looked up again, with the key or without it
     return _settings_json(updated)
 
 
