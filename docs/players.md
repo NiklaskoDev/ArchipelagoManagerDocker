@@ -4,7 +4,10 @@ What players do in the web UI: their YAMLs, their games and slots, the tracker, 
 
 1. **My YAMLs** → upload your YAML, or *New YAML* and pick your game: its options open as a form (see
    [The options form](#the-options-form)). The editor checks the file when you save and tells you what is wrong. The
-   player name is the slot name in the game. The search above the list finds a YAML by its file, player name or game.
+   player name is the slot name in the game. The list is grouped by game, as on *Generate*: a click on a game opens or
+   closes its YAMLs, *Expand all* opens every group, and a YAML of several games is under *Several games* at the end.
+   The groups you opened stay open while the browser tab is open. The search above the list finds a YAML by its file,
+   player name or game, and opens the groups it finds something in.
    - *Check* next to a YAML asks Archipelago whether the generator would take it, without generating anything, and
      lists what it finds in Archipelago's own words: option values it does not take (with what it does), item and
      location names it does not know (with the name it guesses you meant), games that are not installed, and, as
@@ -188,10 +191,11 @@ listed.
 friends** (also those you add later), or to **only the friends you choose**; the same dialog changes that later or
 *Stop sharing*. The badge next to the YAML says who sees it. Ending a friendship stops sharing by name between the
 two of you; a YAML shared with that friend alone is then no longer shared at all. YAMLs others share with you are
-listed under **Shared by players** on **My YAMLs** (also reachable from *New YAML*), with your friends' marked
-*friend*: look at one, download it, or *Copy* it into your own YAMLs. The copy asks for your player name and puts it into the
-file in place of the original one (everything else, comments included, stays as it is); a file with several players is
-copied as it is, so change the names in the editor. The copy is yours: neither the copy nor the original changes when
+listed under **Shared by players** on **My YAMLs** (also reachable from *New YAML*), grouped by game the same way
+and with a search of its own that also finds who shares a YAML, with your friends' marked *friend*: look at one,
+download it, or *Copy* it into your own YAMLs. The copy asks for your player name and puts it into the file in place
+of the original one (everything else, comments included, stays as it is); a file with several players is copied as it
+is, so change the names in the editor. The copy is yours: neither the copy nor the original changes when
 the other does. Administrators can stop sharing any YAML.
 
 **Rolling a YAML:** a YAML can leave things to chance: weights over several values (`full: 50, minimal: 50`),

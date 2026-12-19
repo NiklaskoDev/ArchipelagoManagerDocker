@@ -1,7 +1,7 @@
 import { h, clear, icon, toast, action, confirmDialog, fmtAgo, fmtBytes, openModal } from "../util.js";
 import { api, get, post, put, del, isAdmin, canGenerate, state } from "../api.js";
 import { pageHeader, empty, chips, badge, missingGamesPanel, missingRomsPanel, promptMissingGames, checkbox, field,
-         defaultPlayerName, configCheckDialog } from "../components.js";
+         defaultPlayerName, configCheckDialog, gameGroups } from "../components.js";
 import { t, tServer, plural } from "../i18n.js";
 
 export default async function render({ root, query, isCurrent }) {
@@ -9,7 +9,7 @@ export default async function render({ root, query, isCurrent }) {
   let showAll = false;
   const missingHost = h("div");
   const listHost = h("div");
-  const sharedHost = h("div", { class: "card stack", id: "shared", style: { marginTop: "18px" } });
+  const sharedHost = h("div", { class: "card flush", id: "shared", style: { marginTop: "18px" } });
 
   async function load() {
     const [configs, missing, shared] = await Promise.all([get(`/api/configs${showAll ? "?all=true" : ""}`),
@@ -81,22 +81,40 @@ export default async function render({ root, query, isCurrent }) {
     return t("shared");
   }
 
-  // Configs other players share: look at one, download it, or copy it into your own
-  function drawShared(shared) {
-    clear(sharedHost).append(h("h2", {}, t("Shared by players")),
+  // Configs other players share, by game (gameGroups): look at one, download it, or copy it into your own. The search
+  // stays where it is while the groups below it change, so it keeps the focus.
+  let shared = [];
+  const sharedGroups = gameGroups("apm-shared-groups");
+  const sharedSearch = h("input", { class: "input", type: "search", placeholder: t("Search by file, player name, game or who shares it…"),
+    "aria-label": t("Search shared YAMLs") });
+  sharedSearch.oninput = () => drawSharedGroups();
+  function drawShared(list) {
+    shared = list;
+    clear(sharedHost).append(h("div", { class: "stack", style: { padding: "18px 16px 4px" } },
+      h("h2", {}, t("Shared by players")),
       h("p", { class: "muted small" }, t("YAMLs players offer to everyone, and those your friends share with you. Copy one into your YAMLs to use it or change it; the original stays as it is."),
-        canGenerate() ? [" ", t("Your friends' YAMLs can also be picked when you generate a game, which puts your friend in it.")] : null));
+        canGenerate() ? [" ", t("Your friends' YAMLs can also be picked when you generate a game, which puts your friend in it.")] : null)));
     if (!shared.length) {
-      sharedHost.append(h("p", { class: "muted" }, t("Nobody shares a YAML yet. Share one of yours with the Share button next to it.")));
+      sharedHost.append(h("p", { class: "muted list-none" }, t("Nobody shares a YAML yet. Share one of yours with the Share button next to it.")));
       return;
     }
-    sharedHost.append(h("div", { class: "table-wrap" }, h("table", { class: "table" },
-      h("thead", {}, h("tr", {}, [t("File"), t("Player name"), t("Games"), t("Shared by"), ""].map((text) => h("th", {}, text)))),
-      h("tbody", {}, shared.map((c) => h("tr", {},
+    sharedHost.append(h("div", { class: "row list-tools" }, sharedGroups.allButton, h("div", { class: "grow list-search" }, sharedSearch)),
+      sharedGroups.host);
+    drawSharedGroups();
+  }
+
+  function drawSharedGroups() {
+    const q = sharedSearch.value.trim().toLowerCase();
+    sharedGroups.draw(shared.filter((c) => !q || [c.name, ...c.player_names, ...c.games, c.mine ? "" : c.owner]
+      .some((text) => (text || "").toLowerCase().includes(q))), {
+      filtering: !!q,
+      none: h("p", { class: "muted list-none" }, t("Nothing matches.")),
+      head: [[t("File"), "34%"], [t("Player name"), "22%"], [t("Shared by"), "22%"], [""]],
+      row: (c, several) => h("tr", {},
         h("td", {}, h("button", { class: "link slot-name", type: "button", onclick: () => preview(c) }, c.name),
+          several ? h("div", { class: "group-games" }, chips(c.games, c.missing_games)) : null,
           c.description ? h("div", { class: "muted small" }, c.description) : null),
         h("td", {}, c.player_names.length ? c.player_names.join(", ") : h("span", { class: "muted" }, t("from file name"))),
-        h("td", {}, chips(c.games, c.missing_games)),
         h("td", {}, c.mine ? badge(t("you"), "accent") : [c.owner, c.from_friend ? [" ", badge(t("friend"), "ok")] : null],
           h("div", { class: "muted small" }, [c.mine ? audience(c) : c.share_with !== "everyone" ? t("with friends only") : null, fmtAgo(c.shared_at)]
             .filter(Boolean).flatMap((part, i) => (i ? [" · ", part] : [part])))),
@@ -104,7 +122,8 @@ export default async function render({ root, query, isCurrent }) {
           c.mine ? h("button", { class: "btn sm", type: "button", onclick: action(() => shareDialog(c)) }, icon("users", 14), t("Share…"))
             : admin ? h("button", { class: "btn sm", type: "button", onclick: action(() => stopSharing(c)) }, t("Stop sharing")) : null,
           c.mine ? null : h("button", { class: "btn sm", type: "button", onclick: () => copyDialog(c) }, icon("copy", 14), t("Copy")),
-          h("a", { class: "btn sm ghost icon-only", href: `/api/configs/${c.id}/download`, "aria-label": t("Download"), title: t("Download") }, icon("download", 14))))))))));
+          h("a", { class: "btn sm ghost icon-only", href: `/api/configs/${c.id}/download`, "aria-label": t("Download"), title: t("Download") }, icon("download", 14))))),
+    });
   }
 
   async function preview(c) {
@@ -153,14 +172,15 @@ export default async function render({ root, query, isCurrent }) {
     name.focus();
   }
 
-  // The search stays where it is while the table below it changes, so it keeps the focus
+  // The user's configs (everyone's for an administrator who asks), by game (gameGroups). The search stays where it is
+  // while the groups below it change, so it keeps the focus.
   let configs = [];
+  const groups = gameGroups("apm-yaml-groups");
   const search = h("input", { class: "input", type: "search", placeholder: t("Search by file, player name or game…"),
     "aria-label": t("Search YAMLs") });
   search.oninput = () => drawTable();
-  const tableHost = h("div");
   const card = h("div", { class: "card flush", style: { marginTop: "14px" } },
-    h("div", { class: "row list-tools" }, h("div", { class: "grow list-search" }, search)), tableHost);
+    h("div", { class: "row list-tools" }, groups.allButton, h("div", { class: "grow list-search" }, search)), groups.host);
 
   function draw(list) {
     configs = list;
@@ -180,19 +200,20 @@ export default async function render({ root, query, isCurrent }) {
 
   function drawTable() {
     const q = search.value.trim().toLowerCase();
-    const shown = configs.filter((c) => !q || [c.name, ...c.player_names, ...c.games, showAll ? c.owner : ""]
-      .some((text) => (text || "").toLowerCase().includes(q)));
-    clear(tableHost).append(shown.length ? h("div", { class: "table-wrap" }, h("table", { class: "table" },
-      h("thead", {}, h("tr", {}, [showAll ? t("Owner") : null, t("File"), t("Player name"), t("Games"), t("Updated"), ""]
-        .filter((text) => text !== null).map((text) => h("th", {}, text)))),
-      h("tbody", {}, shown.map((c) => h("tr", {},
+    groups.draw(configs.filter((c) => !q || [c.name, ...c.player_names, ...c.games, showAll ? c.owner : ""]
+      .some((text) => (text || "").toLowerCase().includes(q))), {
+      filtering: !!q,
+      none: h("p", { class: "muted list-none" }, t("Nothing matches.")),
+      head: showAll ? [[t("Owner"), "11%"], [t("File"), "27%"], [t("Player name"), "17%"], [t("Updated"), "11%"], [""]]
+        : [[t("File"), "32%"], [t("Player name"), "20%"], [t("Updated"), "12%"], [""]],
+      row: (c, several) => h("tr", {},
         showAll ? h("td", {}, c.owner) : null,
         h("td", {}, h("a", { href: `#/configs/${c.id}`, class: "slot-name" }, c.name),
           c.source_game_id ? [" ", h("a", { href: `#/games/${c.source_game_id}` }, badge(t("from a game"), "accent"))] : null,
           c.shared ? [" ", h("span", { title: (c.shared_with || []).map((f) => f.username).join(", ") || undefined }, badge(audience(c), "ok"))] : null,
+          several ? h("div", { class: "group-games" }, chips(c.games, c.missing_games)) : null,
           h("div", { class: "muted small" }, fmtBytes(c.size))),
         h("td", {}, c.player_names.length ? c.player_names.join(", ") : h("span", { class: "muted" }, t("from file name"))),
-        h("td", {}, chips(c.games, c.missing_games)),
         h("td", { class: "muted" }, fmtAgo(c.updated_at)),
         h("td", { class: "actions" }, h("div", { class: "row", style: { justifyContent: "flex-end" } },
           h("button", { class: "btn sm", type: "button", title: t("Find out whether the generator takes this YAML, without generating"),
@@ -209,8 +230,8 @@ export default async function render({ root, query, isCurrent }) {
             await del(`/api/configs/${c.id}`);
             toast(t("YAML deleted"), "success");
             await load();
-          }) }, icon("trash", 14)))))))))
-      : h("p", { class: "muted list-none" }, t("Nothing matches.")));
+          }) }, icon("trash", 14))))),
+    });
   }
 
   const fileInput = h("input", { type: "file", multiple: true, accept: ".yaml,.yml,text/yaml", hidden: true });
@@ -223,6 +244,7 @@ export default async function render({ root, query, isCurrent }) {
     try {
       const result = await api("POST", "/api/configs", form);
       if (result.created.length) toast(plural(result.created.length, "Added {n} YAML", "Added {n} YAMLs"), "success");
+      groups.open(result.created);
       for (const e of result.errors) toast(`${e.filename}: ${tServer(e.error)}`, "error");
       const games = [...new Set(result.created.flatMap((c) => c.missing_games))];
       promptMissingGames(games.map((game) => ({
