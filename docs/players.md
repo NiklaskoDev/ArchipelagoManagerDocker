@@ -103,7 +103,8 @@ What players do in the web UI: their YAMLs, their games and slots, the tracker, 
    whoever holds one knows (one message per player in ten minutes). Choosing *Stuck* offers *Who am I waiting on?*
    (see the tracker above), and *Tell the others whose worlds hold my next items* adds those worlds and counts to the
    Discord message. Whoever runs the game can set any player's status
-   the same way. Once you reach your goal it is no longer shown; giving up the slot clears it.
+   the same way. Reaching your goal, releasing your items, the game going to the archive or giving up the slot
+   clears it.
 9. **Handing your slot over:** no time to finish? *Hand over* next to your slot under *Connect* offers your slot to
    a user you name, or to whoever takes it (everyone who can see the game: its players, or every user if the game is
    visible to all). Whoever *takes it over* becomes the slot's player with everything found so far: its files, its YAML

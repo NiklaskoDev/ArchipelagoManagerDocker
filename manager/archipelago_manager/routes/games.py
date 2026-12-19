@@ -852,6 +852,10 @@ async def set_slot_status(game_id: int, slot: int, body: SlotStatus, request: Re
         raise HTTPException(400, "Only player slots have a status")
     if body.status is not None and body.status not in SLOT_STATUSES:
         raise HTTPException(400, "The status must be playing, stuck or away")
+    # cleared when the slot is done or the game is over (history.NO_STATUS)
+    if body.status is not None and (target["goal_at"] is not None or target["released_at"] is not None
+                                    or game["finished_at"] is not None):
+        raise HTTPException(400, "A slot that is done, or in a game that is over, has no status")
     note = "".join(ch for ch in " ".join(body.note.split()) if ch.isprintable()) if body.status else ""
     if len(note) > STATUS_NOTE_LENGTH:
         raise HTTPException(400, f"Keep the note to {STATUS_NOTE_LENGTH} characters")

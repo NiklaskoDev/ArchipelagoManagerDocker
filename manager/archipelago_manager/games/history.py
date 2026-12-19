@@ -25,6 +25,8 @@ STATUS_GOAL = 30  # ClientStatus.CLIENT_GOAL
 MAX_POINTS = 400  # per slot in the chart; more are thinned out evenly
 # A save written this long after a release has its checks: the server checks the locations as it announces the release
 RELEASE_SAVED_WITHIN = 5
+# A slot that is done, or in a game that is over, has nothing more to say about how its player is doing
+NO_STATUS = "player_status = NULL, status_note = NULL, status_at = NULL"
 
 
 def record(game_id: int, state: dict, now: float | None = None) -> bool:
@@ -61,7 +63,8 @@ def record(game_id: int, state: dict, now: float | None = None) -> bool:
                     started = at
             at_goal = info.get("status") == STATUS_GOAL
             if at_goal and player["goal_at"] is None:
-                conn.execute("UPDATE game_slots SET goal_at = ? WHERE game_id = ? AND slot = ?", (now, game_id, slot))
+                conn.execute(f"UPDATE game_slots SET goal_at = ?, {NO_STATUS} WHERE game_id = ? AND slot = ?",
+                             (now, game_id, slot))
                 new_goal = True
             elif not at_goal and player["goal_at"] is not None:  # a restored backup from before the goal
                 conn.execute("UPDATE game_slots SET goal_at = NULL, goal_logged_at = NULL WHERE game_id = ? AND slot = ?",
@@ -99,6 +102,7 @@ def finish(game_id: int, finished: bool) -> None:
 
 def _finish(conn: Any, game_id: int, now: float) -> None:
     conn.execute("UPDATE games SET finished_at = ? WHERE id = ?", (now, game_id))
+    conn.execute(f"UPDATE game_slots SET {NO_STATUS} WHERE game_id = ? AND player_status IS NOT NULL", (game_id,))
     if conn.execute("SELECT share_spoiler_when_done FROM games WHERE id = ?", (game_id,)).fetchone()[0]:
         conn.execute("UPDATE game_files SET public = 1 WHERE game_id = ? AND kind = 'spoiler'", (game_id,))
 
@@ -142,8 +146,8 @@ def note_release(game_id: int, name: str, at: float) -> bool:
     if slot is None:
         return False
     with db.connection() as conn:
-        if not conn.execute("UPDATE game_slots SET released_at = ? WHERE game_id = ? AND slot = ? AND type = 1 "
-                            "AND released_at IS NULL AND goal_at IS NULL AND goal_logged_at IS NULL",
+        if not conn.execute(f"UPDATE game_slots SET released_at = ?, {NO_STATUS} WHERE game_id = ? AND slot = ? "
+                            "AND type = 1 AND released_at IS NULL AND goal_at IS NULL AND goal_logged_at IS NULL",
                             (at, game_id, slot)).rowcount:
             return False
         return _finish_if_done(conn, game_id, at)
@@ -185,7 +189,8 @@ def catch_up_releases() -> None:
             continue
         with db.connection() as conn:
             for slot, at in marked.items():
-                conn.execute("UPDATE game_slots SET released_at = ? WHERE game_id = ? AND slot = ?", (at, game_id, slot))
+                conn.execute(f"UPDATE game_slots SET released_at = ?, {NO_STATUS} WHERE game_id = ? AND slot = ?",
+                             (at, game_id, slot))
             last = conn.execute("SELECT MAX(COALESCE(goal_logged_at, goal_at, released_at)) FROM game_slots "
                                 "WHERE game_id = ? AND type = 1", (game_id,)).fetchone()[0]
             _finish_if_done(conn, game_id, last or time.time())
