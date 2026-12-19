@@ -144,6 +144,61 @@ def test_players_say_how_they_are_doing(ap_server, admin, make_user, discord):
         admin.delete(f"/api/games/{gid}")
 
 
+def test_a_stuck_player_asks_whose_worlds_hold_their_next_items(ap_server, admin, make_user, discord):
+    """Who am I waiting on: per world, how many of the player's progression items nobody found yet lie there, of those
+    in the earliest sphere among them; for the slot's player, who can also tell the Discord channel. Not in a race."""
+    admin.patch("/api/settings", json={"notify_events": ALL_EVENTS})
+    _ann_name, ann = make_user("ann")
+    _bob_name, bob = make_user("bob")
+    gid, _job = make_game(admin, names=("Seeker", "Keeper"), owners={"Seeker": ann, "Keeper": bob})
+    slots = {s["name"]: s["slot"] for s in admin.get(f"/api/games/{gid}").json()["slots"]}
+    url = f"/api/games/{gid}/slots/{slots['Seeker']}/waiting-on"
+    try:
+        # what the spoiler says
+        items = admin.get(f"/api/games/{gid}/spoiler", params={"player": "Seeker"}).json()["items"]
+        left = [p for p in items if p["location"] and not p["found"] and p["flags"] & 1]
+        first = min(p["sphere"] for p in left if p["sphere"] is not None)
+        counts = {}
+        for p in left:
+            if p["sphere"] == first:
+                counts[p["finder"]] = counts.get(p["finder"], 0) + 1
+        assert left and counts
+
+        r = ann.get(url)
+        assert r.status_code == 200, r.text
+        result = r.json()
+        assert (result["left"], result["sphere"]) == (len(left), first)
+        assert {w["name"]: w["count"] for w in result["worlds"]} == counts
+        assert [w["count"] for w in result["worlds"]] == sorted(counts.values(), reverse=True)
+        assert all(w["own"] == (w["name"] == "Seeker") for w in result["worlds"])
+        # only for the slot's player (and the administrators, who see the whole spoiler)
+        assert bob.get(url).status_code == 404
+        assert admin.get(url).status_code == 200
+        assert bob.get(f"/api/games/{gid}/slots/{slots['Keeper']}/waiting-on").status_code == 200
+
+        # stuck: the player can tell the Discord channel whose worlds those are
+        r = ann.put(f"/api/games/{gid}/slots/{slots['Seeker']}/status", json={"status": "stuck", "share_waiting": True})
+        assert r.status_code == 200, r.text
+        embed = discord.wait_for("Seeker is stuck")
+        field = next(f for f in embed["fields"] if f["name"] == "Worlds with their next items")
+        expected = [f"their own world: {w['count']}" if w["own"] else f"{w['name']}: {w['count']}" for w in result["worlds"]]
+        assert field["value"].split("\n") == expected
+        # without asking for it, the message has no such field
+        assert bob.put(f"/api/games/{gid}/slots/{slots['Keeper']}/status", json={"status": "stuck"}).status_code == 200
+        embed = discord.wait_for("Keeper is stuck")
+        assert all(f["name"] != "Worlds with their next items" for f in embed.get("fields", []))
+
+        # never in a race
+        conn = sqlite3.connect(ap_server.data_dir / "manager.sqlite3")
+        with conn:
+            conn.execute("UPDATE games SET race_mode = 1 WHERE id = ?", (gid,))
+        conn.close()
+        r = ann.get(url)
+        assert r.status_code == 403 and "race" in r.json()["detail"]
+    finally:
+        admin.delete(f"/api/games/{gid}")
+
+
 def test_the_tracker_says_when_each_item_came_and_which_are_new(ap_server, admin, make_user):
     """The tracker gives each received item the time it was sent (from the activity feed), and its player, back from
     being away, the time since when an item is new to them: where the summary of the visit starts."""

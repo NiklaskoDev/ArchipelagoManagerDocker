@@ -347,6 +347,16 @@
   "Finished {date} after {time}": "Beendet am {date} nach {time}",
   "For": "Für",
   "For example: need the Hookshot": "Zum Beispiel: brauche den Hookshot",
+  "Tell the others whose worlds hold my next items": "Den anderen sagen, in wessen Welten meine nächsten Gegenstände sind",
+  "In the Discord message that says you are stuck: only worlds and counts, never where.": "In der Discord-Nachricht, dass du festhängst: nur Welten und Anzahlen, nie wo.",
+  "Who am I waiting on?": "Auf wen warte ich?",
+  "Shows whose worlds hold your next items: only worlds and counts, never where.": "Zeigt, in wessen Welten deine nächsten Gegenstände sind: nur Welten und Anzahlen, nie wo.",
+  "None of your progression items is left in any world.": "Keiner deiner Fortschrittsgegenstände ist noch in einer Welt übrig.",
+  "Your next progression items (sphere {n}) are in:": "Deine nächsten Fortschrittsgegenstände (Sphäre {n}) sind in:",
+  "Your progression items are in:": "Deine Fortschrittsgegenstände sind in:",
+  "your own world": "deine eigene Welt",
+  "{n} progression item of yours is left in all.": "Insgesamt ist noch {n} Fortschrittsgegenstand von dir übrig.",
+  "{n} progression items of yours are left in all.": "Insgesamt sind noch {n} Fortschrittsgegenstände von dir übrig.",
   "Forget": "Vergessen",
   "Forget this repository? A game installed from it stays installed; remove it above if you want it gone.": "Dieses Repository vergessen? Ein daraus installiertes Spiel bleibt installiert; entferne es oben, wenn du es loswerden willst.",
   "Found": "Gefunden",
@@ -2159,7 +2169,8 @@
   "More than one player is named '{0}', and the name cannot be numbered in '{1}'. Rename one of them.": "Mehrere Spieler heißen '{0}', und in '{1}' kann der Name keine Nummer bekommen. Benenne einen davon um.",
   "More than one player in this file is named '{0}'. Generating numbers them: the first keeps the name, the next get 2, 3, ... at its end.": "Mehrere Spieler in dieser Datei heißen '{0}'. Beim Generieren werden sie nummeriert: Der erste behält den Namen, die nächsten bekommen 2, 3, … angehängt.",
   "A player is connected to this game. Its server can be stopped or restarted once nobody is connected.": "Ein Spieler ist mit diesem Spiel verbunden. Sein Server kann gestoppt oder neu gestartet werden, sobald niemand mehr verbunden ist.",
-  "{0} players are connected to this game. Its server can be stopped or restarted once nobody is connected.": "{0} Spieler sind mit diesem Spiel verbunden. Sein Server kann gestoppt oder neu gestartet werden, sobald niemand mehr verbunden ist."
+  "{0} players are connected to this game. Its server can be stopped or restarted once nobody is connected.": "{0} Spieler sind mit diesem Spiel verbunden. Sein Server kann gestoppt oder neu gestartet werden, sobald niemand mehr verbunden ist.",
+  "Not in a race: it would tell where items are": "Nicht in einem Rennen: Es würde verraten, wo Gegenstände sind"
  },
  "server_extra": [
   " (line {0})",

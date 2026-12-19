@@ -347,6 +347,16 @@
   "Finished {date} after {time}": "Afgelopen op {date} na {time}",
   "For": "Voor",
   "For example: need the Hookshot": "Bijvoorbeeld: heb de Hookshot nodig",
+  "Tell the others whose worlds hold my next items": "De anderen vertellen in wiens werelden mijn volgende items liggen",
+  "In the Discord message that says you are stuck: only worlds and counts, never where.": "In het Discord-bericht dat je vastzit: alleen werelden en aantallen, nooit waar.",
+  "Who am I waiting on?": "Op wie wacht ik?",
+  "Shows whose worlds hold your next items: only worlds and counts, never where.": "Laat zien in wiens werelden je volgende items liggen: alleen werelden en aantallen, nooit waar.",
+  "None of your progression items is left in any world.": "Geen van je progressie-items ligt nog in een wereld.",
+  "Your next progression items (sphere {n}) are in:": "Je volgende progressie-items (sfeer {n}) liggen in:",
+  "Your progression items are in:": "Je progressie-items liggen in:",
+  "your own world": "je eigen wereld",
+  "{n} progression item of yours is left in all.": "In totaal ligt er nog {n} progressie-item van jou.",
+  "{n} progression items of yours are left in all.": "In totaal liggen er nog {n} progressie-items van jou.",
   "Forget": "Vergeten",
   "Forget this repository? A game installed from it stays installed; remove it above if you want it gone.": "Deze repository vergeten? Een spel dat eruit is geïnstalleerd, blijft geïnstalleerd; verwijder het hierboven als je het kwijt wilt.",
   "Found": "Gevonden",
@@ -2159,7 +2169,8 @@
   "More than one player is named '{0}', and the name cannot be numbered in '{1}'. Rename one of them.": "Meer dan één speler heet '{0}', en de naam kan in '{1}' geen nummer krijgen. Geef een van hen een andere naam.",
   "More than one player in this file is named '{0}'. Generating numbers them: the first keeps the name, the next get 2, 3, ... at its end.": "Meer dan één speler in dit bestand heet '{0}'. Bij het genereren worden ze genummerd: de eerste houdt de naam, de volgende krijgen 2, 3, … erachter.",
   "A player is connected to this game. Its server can be stopped or restarted once nobody is connected.": "Er is een speler met dit spel verbonden. De server kan worden gestopt of herstart zodra niemand meer verbonden is.",
-  "{0} players are connected to this game. Its server can be stopped or restarted once nobody is connected.": "Er zijn {0} spelers met dit spel verbonden. De server kan worden gestopt of herstart zodra niemand meer verbonden is."
+  "{0} players are connected to this game. Its server can be stopped or restarted once nobody is connected.": "Er zijn {0} spelers met dit spel verbonden. De server kan worden gestopt of herstart zodra niemand meer verbonden is.",
+  "Not in a race: it would tell where items are": "Niet in een race: het zou verraden waar items liggen"
  },
  "server_extra": [
   " (line {0})",
