@@ -13,7 +13,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPExcepti
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-from ..games import activity, backups, gamepaths, gamestore, ggimport, history, reminders, schedule, spectate, tls, visits, textclient
+from ..games import activity, backups, gamepaths, gamestore, ggimport, history, reminders, schedule, spectate, tls, visits, textclient, waiting
 from ..accounts import friends
 from ..archipelago import apbridge, versions
 from ..core import audit, db, ics, settings as app_settings
@@ -825,6 +825,8 @@ _stuck_announced: dict[tuple[int, int], float] = {}
 class SlotStatus(BaseModel):
     status: str | None = None  # SLOT_STATUSES, or None for no status
     note: str = Field(default="", max_length=1000)
+    # a player who says they are stuck: tell the Discord channel whose worlds hold their next items (waiting.py)
+    share_waiting: bool = False
 
 
 @router.put("/games/{game_id}/slots/{slot}/status")
@@ -849,13 +851,28 @@ async def set_slot_status(game_id: int, slot: int, body: SlotStatus, request: Re
         activity.add(game_id, {"kind": "status", "player": target["name"], "status": body.status,
                                **({"note": note} if note else {})})
         if body.status == "stuck" and target["player_status"] != "stuck":
-            await _announce_stuck(game, target, note)
+            # only the player chooses to tell whose worlds hold their next items, and not in a race
+            share = body.share_waiting and target["user_id"] == user["id"] and not game["race_mode"]
+            await _announce_stuck(game, target, note, share)
     return await _detail(game_id, user, request)
 
 
-async def _announce_stuck(game: sqlite3.Row, slot: sqlite3.Row, note: str) -> None:
-    """Tells Discord that a player is stuck, with where the items hinted for them are, so whoever has one knows; and
-    those players in their browser."""
+@router.get("/games/{game_id}/slots/{slot}/waiting-on")
+async def slot_waiting_on(game_id: int, slot: int, user: sqlite3.Row = Depends(current_user)) -> dict:
+    """Whose worlds hold the next progression items of a slot, worlds and counts only (waiting.py): for its player, and
+    the administrators, who see the whole spoiler anyway. Not in a race."""
+    game = get_game(game_id, user)
+    target = _get_slot(game_id, slot)
+    if target["type"] != 1 or not (target["user_id"] == user["id"] or is_admin(user)):
+        raise HTTPException(404, "No such slot")
+    if game["race_mode"]:
+        raise HTTPException(403, "Not in a race: it would tell where items are")
+    return await waiting.waiting_on(game, target)
+
+
+async def _announce_stuck(game: sqlite3.Row, slot: sqlite3.Row, note: str, share_waiting: bool = False) -> None:
+    """Tells Discord that a player is stuck, with where the items hinted for them are, so whoever has one knows, and
+    whose worlds hold their next items if they said so; and those players in their browser."""
     key = (game["id"], slot["slot"])
     if not (notify.wanted("player_stuck", game["id"]) or push.anyone()) \
             or time.time() - _stuck_announced.get(key, 0) < STUCK_ANNOUNCE_PAUSE:
@@ -872,6 +889,17 @@ async def _announce_stuck(game: sqlite3.Row, slot: sqlite3.Row, note: str) -> No
         if len(hints) > 8:
             lines.append(notify.tr("…and {n} more", n=len(hints) - 8))
         fields.append((notify.tr("Hinted items they wait for"), "\n".join(lines)))
+    if share_waiting:
+        try:
+            worlds = (await waiting.waiting_on(game, slot))["worlds"]
+        except apbridge.APBridgeError:
+            worlds = []
+        if worlds:
+            lines = [notify.tr("their own world: {n}", n=w["count"]) if w["own"]
+                     else notify.tr("{player}: {n}", player=notify.md(w["name"]), n=w["count"]) for w in worlds[:8]]
+            if len(worlds) > 8:
+                lines.append(notify.tr("…and {n} more", n=len(worlds) - 8))
+            fields.append((notify.tr("Worlds with their next items"), "\n".join(lines)))
     owners = {r["user_id"] for r in db.query("SELECT user_id FROM game_slots WHERE game_id = ? AND user_id IS NOT NULL",
                                              (game["id"],))} - {slot["user_id"]}
     notify.emit("player_stuck", notify.tr("{player} is stuck", player=slot["name"]),
@@ -892,8 +920,8 @@ def _push_stuck(game: sqlite3.Row, slot: sqlite3.Row, note: str, hints: list[dic
         holder = players.get(hint["finder_slot"])
         if holder is not None and holder != slot["user_id"]:
             held.setdefault(holder, []).append(hint)
-    for holder, waiting in held.items():
-        _push_waiting(game, slot, holder, waiting)
+    for holder, hinted in held.items():
+        _push_waiting(game, slot, holder, hinted)
     if not held:
         push.send("player_stuck", owners,
                   lambda language: notify.tr("{player} is stuck", language=language, player=slot["name"]),

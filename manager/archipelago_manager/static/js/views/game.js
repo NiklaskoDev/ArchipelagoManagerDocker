@@ -333,9 +333,14 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
       ["away", t("On a break"), t("Back later; nobody needs to wait for you.")],
       ["", t("No status"), null]];
     const name = `status-${slot.slot}`;
+    // stuck: whose worlds hold the player's next items, for themselves and, if they say so, for the others (waiting.py)
+    const share = checkbox(t("Tell the others whose worlds hold my next items"),
+      false, t("In the Discord message that says you are stuck: only worlds and counts, never where."));
+    const stuckHost = slot.mine && !game.race_mode ? h("div", { class: "stack tight", hidden: chosen !== "stuck" },
+      waitingOnPanel(slot.slot), slot.player_status === "stuck" ? null : share) : null;
     const radios = options.map(([value, label, hint]) => {
       const input = h("input", { type: "radio", name, value, checked: value === chosen });
-      input.onchange = () => { chosen = value; note.disabled = !chosen; };
+      input.onchange = () => { chosen = value; note.disabled = !chosen; if (stuckHost) stuckHost.hidden = chosen !== "stuck"; };
       return h("label", { class: "check" }, input, h("span", {}, label, hint ? h("span", { class: "hint" }, hint) : null));
     });
     const note = h("input", { class: "input", maxlength: STATUS_NOTE_LENGTH, value: slot.status_note || "", disabled: !chosen,
@@ -343,14 +348,43 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
     const save = h("button", { class: "btn primary", type: "button" }, t("Save"));
     const modal = openModal({
       title: slot.mine ? t("Your status in {slot}", { slot: slot.name }) : t("Set the status of {slot}", { slot: slot.name }),
-      body: h("div", { class: "stack" }, h("div", { class: "stack tight" }, radios), field(t("Note"), note)),
+      body: h("div", { class: "stack" }, h("div", { class: "stack tight" }, radios), field(t("Note"), note), stuckHost),
       actions: [h("button", { class: "btn", type: "button", onclick: () => modal.close() }, t("Cancel")), save],
     });
     save.onclick = action(async () => {
-      applyGame(await api("PUT", `/api/games/${id}/slots/${slot.slot}/status`, { status: chosen || null, note: chosen ? note.value : "" }));
+      applyGame(await api("PUT", `/api/games/${id}/slots/${slot.slot}/status`, { status: chosen || null, note: chosen ? note.value : "",
+        share_waiting: chosen === "stuck" && share.input.checked }));
       modal.close();
       toast(t("Status saved"), "success");
     });
+  }
+
+  // Whose worlds hold the player's next progression items, worlds and counts only (waiting.py): on a click, as it tells
+  // a little of where items are, and never in a race
+  function waitingOnPanel(slotNumber) {
+    const host = h("div", { class: "stack tight" });
+    let shown = false;
+    const show = async () => {
+      const result = await get(`/api/games/${id}/slots/${slotNumber}/waiting-on`);
+      shown = true;
+      clear(host).append(waitingOnView(result));
+    };
+    host.append(h("div", { class: "stack tight" },
+      h("div", {}, h("button", { class: "btn sm", type: "button", onclick: action(show) }, icon("users", 14), t("Who am I waiting on?"))),
+      h("span", { class: "muted small" }, t("Shows whose worlds hold your next items: only worlds and counts, never where."))));
+    host.refresh = () => (shown ? show().catch(() => {}) : null);  // the tracker, when the save changed
+    return host;
+  }
+
+  function waitingOnView(result) {
+    if (!result.left) return h("span", { class: "small" }, t("None of your progression items is left in any world."));
+    return h("div", { class: "stack tight" },
+      h("span", { class: "small" }, result.sphere != null
+        ? t("Your next progression items (sphere {n}) are in:", { n: result.sphere }) : t("Your progression items are in:")),
+      h("div", { class: "chips" }, result.worlds.map((w) => h("span", { class: "chip" },
+        w.own ? t("your own world") : w.name, h("strong", {}, w.count)))),
+      h("span", { class: "muted small" }, plural(result.left, "{n} progression item of yours is left in all.",
+        "{n} progression items of yours are left in all.")));
   }
 
   function ownerCell(slot) {
@@ -623,12 +657,20 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
       current = slot;
       loaded = "";
       data = null;
+      drawWaiting();
       clear(content).append(h("span", { class: "muted" }, t("Loading…")));
       load();
     }) : null;
     const search = h("input", { class: "input", type: "search", placeholder: t("Filter…"), "aria-label": t("Filter the tracker") });
     const summary = h("div", { class: "muted small" });
     const rulesHost = h("div", { class: "row", style: { gap: "8px 16px" } });
+    const waitingHost = h("div");
+    let waitingPanel = null;
+    const drawWaiting = () => {
+      waitingPanel = slots.find((s) => s.slot === current)?.mine && !game.race_mode ? waitingOnPanel(current) : null;
+      clear(waitingHost).append(waitingPanel ?? "");
+    };
+    drawWaiting();
     const tabs = h("div", { class: "tabs", role: "tablist" });
     const content = h("div");
     const byName = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
@@ -881,6 +923,7 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
         const fresh = await get(`/api/games/${id}/slots/${current}/tracker`);
         const sig = JSON.stringify(fresh) + game.state;  // the buttons need a running server
         if (!isCurrent() || sig === loaded) return;
+        if (loaded) waitingPanel?.refresh();  // something changed since it was shown
         loaded = sig;
         data = fresh;
         draw();
@@ -896,7 +939,7 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
     every(10000, () => (panes.tracker.hidden ? null : load()), (fn) => trackerStops.push(fn));
     return h("div", { class: "section" }, h("div", { class: "card stack" },
       h("div", { class: "card-head tracker-head" }, h("h2", {}, manage && !slots.some((s) => s.mine) ? t("Tracker") : t("Your tracker")), picker),
-      summary, rulesHost, h("div", { class: "row spread" }, tabs, h("div", { style: { minWidth: "200px" } }, search)), content,
+      summary, rulesHost, waitingHost, h("div", { class: "row spread" }, tabs, h("div", { style: { minWidth: "200px" } }, search)), content,
       h("p", { class: "muted small" }, t("Read from the server's save, so it can be up to a minute behind the game."))));
   }
   function applyGame(next) {

@@ -54,6 +54,8 @@ MESSAGES = {
     "In {game}: {note}": "In {game}: {note}",
     "In {game}, waiting for items.": "In {game}, wartet auf Gegenstände.",
     "Hinted items they wait for": "Gegenstände mit Hinweis, auf die gewartet wird",
+    "Worlds with their next items": "Welten mit den nächsten Gegenständen",
+    "their own world: {n}": "die eigene Welt: {n}",
     "**{item}** at {location} in {finder}'s world": "**{item}** bei {location} in der Welt von {finder}",
     # a player stopped playing while the others play on (reminders.py)
     "Reminder for {player}": "Erinnerung für {player}",
