@@ -26,7 +26,7 @@ What players do in the web UI: their YAMLs, their games and slots, the tracker, 
      An owner's name opens their player card: their picture, how many
      games and goals they have, and how many games you played together, with *Add friend* (*Accept friend request*
      when they asked you first; *friend* when you are friends already) and *Profile* (see *Profiles* below). Whoever
-     runs the game finds the card on the person icon next to the owner. **Tracker**: your slot's items, locations and
+     runs the game, who sees the owner in a list to pick from, opens the card with the slot's name. **Tracker**: your slot's items, locations and
      hints (4. below). **Spheres**: every location
      found so far, by its logical sphere (12. below). **Manage**, for whoever runs the game. The address keeps the
      tab, so a link or a reload opens the same one.
