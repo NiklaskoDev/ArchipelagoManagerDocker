@@ -111,6 +111,13 @@ What players do in the web UI: their YAMLs, their games and slots, the tracker, 
     others are waiting in your world. It comes again after as many days, three times at most. Playing on, setting a
     status or taking over the slot counts as playing; on *a break* you are not reminded, nor once you reached your
     goal, released your items or offer your slot.
+    **After your goal:** unless the server releases your items by itself at the goal (release *auto*), the items of the
+    others that are still in your world stay there until you release them. The game page says so with a card and a
+    *Release my items* button, the players whose items they are see how many of theirs you still hold, and the slots
+    list shows *still holds … items for others*. An hour after your goal the Discord channel (and the
+    [browser notification](#browser-notifications), as above) reminds you, then again after as many days as above,
+    three times at most, as long as players who still play wait for them. Where the server lets only whoever runs the
+    game release (release *disabled*), the card says so and they can do it for you (*Release for them*).
 11. **Progress over time** (the game page's *Players* tab) charts every player's share of their locations checked, from
     the first check on, with a dot where someone reached their goal. The thicker *Total* line is the whole game: all
     locations checked out of all of them, as the game's progress bar counts them, so a bigger world weighs more. Point

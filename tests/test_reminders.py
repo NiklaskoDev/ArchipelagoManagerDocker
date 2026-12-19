@@ -1,11 +1,12 @@
 """Reminders for players who stopped playing while the others play on. A day lasts a second here
 (REMINDER_DAY_SECONDS)."""
+import json
 import sqlite3
 import time
 
 import pytest
 
-from helpers import FakeWebhook, make_game, save_now, wait_for, wait_state
+from helpers import APClient, FakeWebhook, make_game, save_now, wait_for, wait_state
 
 pytestmark = pytest.mark.ap
 
@@ -127,3 +128,65 @@ def test_a_player_who_stopped_playing_is_reminded_while_the_others_play_on(remin
     assert not reminders_for(hook, "Napper")
     assert admin.patch(f"/api/games/{gid}", json={"remind_days": 61}).status_code == 400
     assert admin.patch("/api/settings", json={"remind_days": -1}).status_code == 400
+
+
+def test_a_player_at_their_goal_is_reminded_to_release_what_they_hold(reminding):
+    """With a release mode that leaves a player's world as it is at their goal, the items of the others in it wait until
+    they release them: the game page says so to them and to those whose items they are, the player is reminded, and
+    whoever runs the game can release them on their behalf."""
+    admin = reminding.client("admin", "adminpass1")
+    hook = reminding.hook
+    assert admin.patch("/api/settings", json={"discord_webhook_url": hook.url, "site_url": "http://manager.test",
+                                              "remind_days": 0}).status_code == 200
+    cat = user(reminding, admin, "cat", discord_id="333")
+    dan = user(reminding, admin, "dan")
+    gid, _job = make_game(admin, names=("Holder", "Waiter"), owners={"Holder": cat, "Waiter": dan})
+    assert admin.patch(f"/api/games/{gid}", json={"options": {"release_mode": "goal"}, "remind_days": 2}).status_code == 200
+    slots = {s["name"]: s["slot"] for s in admin.get(f"/api/games/{gid}").json()["slots"]}
+    holder = lambda client: next(s for s in client.get(f"/api/games/{gid}").json()["slots"] if s["name"] == "Holder")  # noqa: E731
+    assert holder(cat)["held"] == 0  # nobody reached their goal yet
+
+    admin.post(f"/api/games/{gid}/start")
+    port = wait_state(admin, gid, "running")["port"]
+    hook.clear()
+    with APClient(port, "Holder", "ChecksFinder") as client:
+        client.check(3)
+        client.ws.send(json.dumps([{"cmd": "StatusUpdate", "status": 30}]))
+        time.sleep(1)
+    save_now(admin, gid)
+    wait_for(lambda: holder(admin)["goal_at"], timeout=30, message="the goal in the save")
+    # what of the waiter's is still in the holder's world, as the spoiler has it
+    items = admin.get(f"/api/games/{gid}/spoiler", params={"player": "Waiter"}).json()["items"]
+    left = len([p for p in items if p["finder"] == "Holder" and not p["found"]])
+    assert left > 0
+
+    detail = cat.get(f"/api/games/{gid}").json()
+    assert detail["players_can_release"] is True
+    assert (holder(cat)["held"], holder(cat)["held_for_me"]) == (left, 0)
+    assert (holder(dan)["held"], holder(dan)["held_for_me"]) == (left, left)
+
+    # an hour after the goal (a 24th of a day), then after as many days as the game says, three times at most
+    message = wait_for(lambda: reminders_for(hook, "Holder"), timeout=20)[0]
+    embed = message["embeds"][0]
+    assert "reached their goal" in embed["description"] and "Release my items" in embed["description"]
+    assert embed["fields"][0]["value"] == f"Waiter: {left}"
+    assert message["content"] == "<@333>"
+    # not a reminder that the holder stopped playing
+    assert next(g for g in cat.get("/api/games").json() if g["id"] == gid)["my_slots"][0]["idle_since"] is None
+    wait_for(lambda: len(reminders_for(hook, "Holder")) == 3, timeout=30)
+    time.sleep(5 * DAY)
+    assert len(reminders_for(hook, "Holder")) == 3
+
+    # whoever runs the game releases them for the player
+    url = f"/api/games/{gid}/slots/{slots['Holder']}/release-items"
+    assert dan.post(url).status_code == 403
+    assert admin.post(f"/api/games/{gid}/slots/99/release-items").status_code == 404
+    assert admin.post(url).status_code == 200
+    wait_for(lambda: holder(admin)["held"] == 0, timeout=30, message="the release in the save")
+    assert holder(admin)["checked"] == holder(admin)["locations"]
+    assert holder(dan)["held_for_me"] == 0
+
+    admin.post(f"/api/games/{gid}/stop")
+    wait_state(admin, gid, "stopped")
+    r = admin.post(url)
+    assert r.status_code == 409 and "not running" in r.json()["detail"]
