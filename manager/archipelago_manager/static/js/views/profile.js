@@ -64,11 +64,16 @@ export default async function render({ root, params, isCurrent, setTitle }) {
         tile(number(s.generated), t("Games generated")),
         tile(number(s.yamls), t("YAMLs"), s.signups ? plural(s.signups, "in {n} sign-up round", "in {n} sign-up rounds") : null)),
 
+      // a bar chart, not progress: no track behind the bars, each as long as its slots next to the most played game's,
+      // with the slots that reached their goal as its solid part
       h("div", { class: "section" }, h("div", { class: "section-head" }, h("h2", {}, t("Most played"))),
         p.worlds.length ? h("div", { class: "card stack tight" }, p.worlds.map((w) => h("div", { class: "world-bar" },
           h("span", { class: "world-name" }, w.game),
-          h("div", { class: "progress" }, h("div", { class: "bar", style: { width: `${percent(w.slots, most)}%` } })),
-          h("span", { class: "muted small" }, plural(w.slots, "{n} slot", "{n} slots"), " · ", plural(w.goals, "{n} goal", "{n} goals")))))
+          h("div", { class: "world-amount", "aria-hidden": "true" },
+            h("div", { class: "world-slots", style: { width: `${percent(w.slots, most)}%` } },
+              h("div", { class: "world-goals", style: { width: `${percent(w.goals, w.slots)}%` } }))),
+          h("span", { class: "muted small" }, plural(w.slots, "{n} slot", "{n} slots"), " · ", plural(w.goals, "{n} goal", "{n} goals")))),
+          h("p", { class: "muted small" }, t("Each bar is measured against their most played game; its solid part is the slots that reached their goal.")))
           : h("p", { class: "muted" }, t("No games yet"))),
 
       h("div", { class: "section" }, h("div", { class: "section-head" }, h("h2", {}, t("Latest games"))),

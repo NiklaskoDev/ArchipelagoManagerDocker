@@ -161,10 +161,14 @@ span, code, strong, em, a, bdi { unicode-bidi: isolate; }
 .tile .sub { margin-top: 4px; overflow-wrap: anywhere; }
 .world-bar { display: grid; grid-template-columns: minmax(120px, 1fr) 2fr minmax(130px, auto); align-items: center; gap: 12px; }
 .world-bar .world-name { font-weight: 600; overflow-wrap: anywhere; }
+.world-amount { height: 10px; }
+.world-slots { height: 100%; min-width: 6px; border-radius: 99px; overflow: hidden;
+  background: color-mix(in srgb, var(--accent) 30%, transparent); }
+.world-goals { height: 100%; background: var(--ok); }
 @media (max-width: 600px) {
   .profile-head { gap: 14px; align-items: flex-start; }
   .world-bar { grid-template-columns: 1fr auto; gap: 4px 10px; }
-  .world-bar .progress { grid-column: 1 / -1; grid-row: 2; }
+  .world-bar .world-amount { grid-column: 1 / -1; grid-row: 2; }
 }
 .menu { position: absolute; right: 0; top: calc(100% + 6px); min-width: 190px; background: var(--surface); border: 1px solid var(--border);
   border-radius: var(--radius); box-shadow: var(--shadow); padding: 6px; z-index: 30; }
