@@ -388,15 +388,74 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
     return h("span", { class: "muted" }, t("unclaimed"));
   }
 
+  // The slots in the order picked with a click on a column's header (on a phone, where the table has no header row, in
+  // a list above it), by the slot's number at first; remembered in this browser. A slot with nothing in a column (a
+  // group's progress, a slot nobody owns) comes last either way.
+  const SLOT_ORDER_KEY = "apm-slots-order";
+  const SLOT_FIRST_WAY = { slot: "asc", name: "asc", game: "asc", owner: "asc", progress: "desc", status: "asc" };
+  let slotOrder = { key: "slot", dir: "asc" };
+  try {
+    const [key, dir] = (localStorage.getItem(SLOT_ORDER_KEY) || "").split(":");
+    if (Object.hasOwn(SLOT_FIRST_WAY, key) && ["asc", "desc"].includes(dir)) slotOrder = { key, dir };
+  } catch { /* private mode: by number */ }
+  // picking the column the list is in order of already turns it around
+  const orderSlots = (key, dir = slotOrder.key !== key ? SLOT_FIRST_WAY[key] : slotOrder.dir === "asc" ? "desc" : "asc") => {
+    slotOrder = { key, dir };
+    try { localStorage.setItem(SLOT_ORDER_KEY, `${key}:${dir}`); } catch { /* for this visit only */ }
+    drawSlots();
+  };
+  // status: who is online, then the others by when they were last seen, then who reached their goal (the first first),
+  // then who released their items
+  const STATUS_RANK = { online: 0, offline: 1, goal: 2, released: 3 };
+  const SLOT_VALUES = {
+    slot: (s) => [s.slot],
+    name: (s) => [s.name],
+    game: (s) => [s.game],
+    owner: (s) => (s.owner ? [s.owner] : null),
+    progress: (s) => (s.type === 1 && s.locations ? [s.checked / s.locations, s.checked] : null),
+    status: (s) => (s.type === 1 ? [STATUS_RANK[s.status] ?? 4,
+      s.status === "offline" ? -(s.last_activity || 0) : s.status === "goal" ? s.goal_at || 0 : s.status === "released" ? s.released_at || 0 : 0] : null),
+  };
+  const compareValues = (a, b) => {
+    for (let i = 0; i < a.length; i++) {
+      const x = a[i], y = b[i];
+      const c = typeof x === "string" ? x.localeCompare(y, undefined, { numeric: true, sensitivity: "base" }) : x - y;
+      if (c) return c;
+    }
+    return 0;
+  };
+  function sortedSlots(slots) {
+    const value = SLOT_VALUES[slotOrder.key], way = slotOrder.dir === "asc" ? 1 : -1;
+    return [...slots].sort((a, b) => {
+      const x = value(a), y = value(b);
+      if (!x || !y) return (!x) - (!y) || a.slot - b.slot;
+      return way * compareValues(x, y) || a.slot - b.slot;
+    });
+  }
+
   function drawSlots() {
-    const rows = game.slots;
+    const rows = sortedSlots(game.slots);
     const labelChars = progressLabelChars(rows.filter((s) => s.type === 1).map((s) => [s.checked, s.locations]));
     // the players get their own files under Connect; whoever runs the game hands out everyone's
-    const heads = ["#", t("Player"), t("Game"), t("Owner"), t("Progress"), t("Status"), manage ? t("Files") : null].filter(Boolean);
+    const columns = [["slot", "#"], ["name", t("Player")], ["game", t("Game")], ["owner", t("Owner")], ["progress", t("Progress")],
+      ["status", t("Status")], manage ? [null, t("Files")] : null].filter(Boolean);
+    const head = ([key, label]) => {
+      if (!key) return h("th", {}, label);
+      const on = slotOrder.key === key;
+      return h("th", { "aria-sort": on ? (slotOrder.dir === "asc" ? "ascending" : "descending") : null },
+        h("button", { class: `sort${on ? ` ${slotOrder.dir}` : ""}`, type: "button", onclick: () => orderSlots(key),
+          title: key === "slot" ? t("Slot number") : null }, label, on ? icon("expand", 12) : null));
+    };
+    const phoneOrder = select([["slot:asc", t("Slot number")], ["name:asc", t("Player, A to Z")], ["name:desc", t("Player, Z to A")],
+      ["game:asc", t("Game, A to Z")], ["game:desc", t("Game, Z to A")], ["owner:asc", t("Owner, A to Z")], ["owner:desc", t("Owner, Z to A")],
+      ["progress:desc", t("Most progress first")], ["progress:asc", t("Least progress first")], ["status:asc", t("By status")]],
+    `${slotOrder.key}:${slotOrder.dir}`);
+    phoneOrder.setAttribute("aria-label", t("Order"));
+    phoneOrder.onchange = () => { const [key, dir] = phoneOrder.value.split(":"); orderSlots(key, dir); };
     clear(slotsHost).append(h("div", { class: "section" },
-      h("div", { class: "section-head" }, h("h2", {}, t("Slots"))),
+      h("div", { class: "section-head" }, h("h2", {}, t("Slots")), h("div", { class: "narrow-only" }, phoneOrder)),
       h("div", { class: "card flush table-wrap" }, h("table", { class: "table" },
-        h("thead", {}, h("tr", {}, heads.map((text) => h("th", {}, text)))),
+        h("thead", {}, h("tr", {}, columns.map(head))),
         h("tbody", {}, rows.map((s) => h("tr", {},
           h("td", { class: "muted" }, s.slot),
           h("td", {}, h("span", { class: "slot-name" }, s.name), s.mine ? [" ", badge(t("you"), "accent")] : null),

@@ -21,7 +21,9 @@ What players do in the web UI: their YAMLs, their games and slots, the tracker, 
    - A game's page has five tabs. **Play**: *Connect* (the address, the password, and your slot with its files and
      what you do with it; and the spectator page and its overlay for OBS, if the game has a spectator link, to pass on
      or to put in your stream), and *Chat and activity*. **Players**: everyone's slots, with their owner,
-     progress and status, and *Progress over time*. An owner's name opens their player card: their picture, how many
+     progress and status, and *Progress over time*. A click on a column heading puts the slots in its order, and a
+     second click turns it around (on a phone, pick the order above the list); the order stays for your next visit.
+     An owner's name opens their player card: their picture, how many
      games and goals they have, and how many games you played together, with *Add friend* (*Accept friend request*
      when they asked you first; *friend* when you are friends already) and *Profile* (see *Profiles* below). Whoever
      runs the game finds the card on the person icon next to the owner. **Tracker**: your slot's items, locations and
