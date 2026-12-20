@@ -399,6 +399,13 @@ log("user claims a slot and gets their files");
 await gameTab(user, "Players");
 if (await user.getByRole("button", { name: "This is mine" }).count()) problems.push("a second slot is still offered for claiming");
 log("with one slot each, no further slot is offered");
+// someone else renames the game: the page the player has open follows
+const renamed = await admin.evaluate(async (path) => (await fetch(`/api/${path}`, { method: "PATCH",
+  headers: { "Content-Type": "application/json", "X-Requested-With": "archipelago-manager" }, body: JSON.stringify({ name: "Pregenerated via UI (renamed)" }) })).status,
+claimGameUrl.split("#/")[1]);
+if (renamed !== 200) problems.push(`renaming the game answered ${renamed}`);
+await user.locator(".page-head h1", { hasText: "Pregenerated via UI (renamed)" }).waitFor({ timeout: 15000 });
+log("a game renamed elsewhere shows its new name on a page that is open");
 await nav(user, "#/games");
 await user.locator("td .badge", { hasText: "Asleep" }).first().waitFor();
 await nav(user, claimGameUrl.slice(BASE.length + 1));

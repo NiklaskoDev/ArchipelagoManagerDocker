@@ -565,11 +565,10 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
         ? h("p", { class: "muted small", style: { marginTop: "8px" } }, t("Each player can claim one slot. To swap, leave yours first.")) : null));
   }
 
+  // Whatever changed in the game, someone else's rename included, redraws the parts above: the answer stays the same
+  // while nothing happens (it carries no clock), and the tracker and the chat are rebuilt only when their slots change
   function signature() {
-    return JSON.stringify([game.state, game.error, game.slots, game.progress, game.password, game.address, game.tls, game.missing_games, game.my_slots,
-      game.finished_at, game.start, game.sleep_minutes, game.offered_slots, game.return_blocked,
-      game.connected,  // Stop and Restart wait until nobody is connected
-      game.spectate_token, game.players_can_release]);
+    return JSON.stringify(game);
   }
   function drawLive() {
     drawnSignature = signature();
