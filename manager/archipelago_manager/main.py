@@ -293,11 +293,24 @@ async def around_requests(request: Request, call_next):
 app.add_middleware(BodyLimit)
 
 
-class CompressJSON:
-    """Sends the API's larger JSON answers gzipped to clients that take it: lists of games, a game with its slots and
-    history, a game's options form (item and location names make a big game's half a megabyte, a tenth of that as gzip).
-    Only JSON: downloads and the web UI's files (with copies of their own, WebUIFiles) pass as they are. A JSON answer
-    comes in parts (around_requests passes each on that way) and is collected before it is compressed."""
+def _tags(if_none_match: str) -> set[str]:
+    """The entity tags an If-None-Match header lists, compared weakly (as RFC 9110 has it for If-None-Match)."""
+    return {tag.strip().removeprefix("W/") for tag in if_none_match.split(",") if tag.strip()}
+
+
+class JSONAnswers:
+    """The API's JSON answers on their way out, collected first: they come in parts (around_requests passes each on that
+    way).
+
+    - An answer to a GET carries an ETag, made from what it says. Pages ask again every few seconds (live.js) and mostly
+      hear the same as before, so api.js sends back the ETag of what it has (If-None-Match) and, when nothing changed,
+      gets 304 Not Modified without the answer: it keeps what it had. The answer is still worked out each time; what is
+      saved is sending it.
+    - Larger answers go gzipped to clients that take it: lists of games, a game with its slots and history, a game's
+      options form (item and location names make a big game's half a megabyte, a tenth of that as gzip).
+
+    Only JSON: downloads and the web UI's files (with ETags and compressed copies of their own, WebUIFiles) pass as
+    they are."""
 
     MINIMUM = 1024  # bytes: a smaller answer saves less than compressing it costs
     IN_THREAD = 128 * 1024  # bytes: a larger one is compressed in a thread, so other requests do not wait for it
@@ -306,13 +319,19 @@ class CompressJSON:
         self.app = app
 
     async def __call__(self, scope, receive, send) -> None:
-        if scope["type"] != "http" or not accepts(Headers(scope=scope).get("accept-encoding", ""), "gzip"):
+        if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
-        start = None  # a JSON answer's beginning, held back until its body shows whether compressing it is worth it
+        asked = Headers(scope=scope)
+        compress = accepts(asked.get("accept-encoding", ""), "gzip")
+        tag = scope["method"] == "GET" and scope["path"].startswith("/api/")
+        if not (compress or tag):
+            await self.app(scope, receive, send)
+            return
+        start = None  # a JSON answer's beginning, held back until its body is complete
         parts: list[bytes] = []
 
-        async def send_compressed(message) -> None:
+        async def send_on(message) -> None:
             nonlocal start
             if message["type"] == "http.response.start":
                 headers = Headers(raw=message["headers"])
@@ -325,12 +344,23 @@ class CompressJSON:
                 if message.get("more_body", False):
                     return
                 body = b"".join(parts)
-                if len(body) >= self.MINIMUM:
+                headers = MutableHeaders(scope=start)
+                if tag and start["status"] == 200 and "etag" not in headers:
+                    etag = f'"{hashlib.blake2b(body, digest_size=16).hexdigest()}"'
+                    # weak: the same for the gzipped answer and the plain one, which say the same
+                    headers["ETag"] = f"W/{etag}"
+                    if etag in _tags(asked.get("if-none-match", "")):
+                        del headers["content-type"]
+                        del headers["content-length"]
+                        await send({**start, "status": 304})
+                        await send({"type": "http.response.body", "body": b""})
+                        start = None
+                        return
+                if compress and len(body) >= self.MINIMUM:
                     if len(body) >= self.IN_THREAD:
                         body = await asyncio.to_thread(gzip.compress, body, 6, mtime=0)
                     else:
                         body = gzip.compress(body, 6, mtime=0)
-                    headers = MutableHeaders(scope=start)
                     headers["Content-Encoding"] = "gzip"
                     headers["Content-Length"] = str(len(body))
                     headers.add_vary_header("Accept-Encoding")
@@ -339,10 +369,10 @@ class CompressJSON:
                 start = None
             await send(message)
 
-        await self.app(scope, receive, send_compressed)
+        await self.app(scope, receive, send_on)
 
 
-app.add_middleware(CompressJSON)
+app.add_middleware(JSONAnswers)
 
 
 @app.exception_handler(apbridge.APBridgeError)
