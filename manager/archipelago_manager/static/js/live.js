@@ -68,7 +68,7 @@ async function run(job) {
 }
 
 // Everything on the page, now; the automatic updates count again from here
-export async function refreshNow() {
+async function refreshNow() {
   await Promise.all([...jobs].map(async (job) => {
     await run(job);
     schedule(job);

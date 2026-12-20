@@ -24,6 +24,7 @@ from ..core.config import CONFIG
 from ..games.rooms import ROOMS, STATUS_GOAL, RoomError, mask_secrets, sleep_minutes, slot_rules, valid_password
 from ..core.security import admin_user, current_user, is_admin, manages, normal_username, organizer_user
 from ..games.textclient import TEXT_CLIENTS
+from .uploads import save_upload
 
 router = APIRouter(prefix="/api")
 
@@ -253,14 +254,8 @@ async def upload_game(request: Request, file: UploadFile = File(...), name: str 
     except versions.VersionError as e:
         raise HTTPException(e.status, e.message) from None
     tmp = CONFIG.tmp_dir / f"upload-{db.now():.6f}-{user['id']}.bin"
-    size = 0
     try:
-        with open(tmp, "wb") as out:
-            while chunk := await file.read(1 << 20):
-                size += len(chunk)
-                if size > CONFIG.max_upload_bytes:
-                    raise HTTPException(413, "File is too large")
-                out.write(chunk)
+        await save_upload(file, tmp)
         try:
             game_id = await gamestore.import_game(tmp, file.filename or "", name=name, created_by=user["id"],
                                                   ap_version=version)
@@ -1402,14 +1397,8 @@ async def upload_file(game_id: int, request: Request, file: UploadFile = File(..
     if slot is not None:
         _get_slot(game_id, slot)
     tmp = CONFIG.tmp_dir / f"upload-{db.now():.6f}-{user['id']}.bin"
-    size = 0
     try:
-        with open(tmp, "wb") as out:
-            while chunk := await file.read(1 << 20):
-                size += len(chunk)
-                if size > CONFIG.max_upload_bytes:
-                    raise HTTPException(413, "File is too large")
-                out.write(chunk)
+        await save_upload(file, tmp)
         try:
             gamestore.add_file(game_id, file.filename or "file", tmp, slot=slot, public=public)
         except sqlite3.IntegrityError:

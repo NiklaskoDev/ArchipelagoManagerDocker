@@ -22,7 +22,7 @@ export async function loadCovers(again = false) {
 
 // "Hollow Knight" HK, "A Link to the Past" LP, "SMZ3" SM: the first letters of the first two words that say something
 const SMALL_WORDS = new Set(["a", "an", "the", "of", "and", "to", "in", "on", "for"]);
-export function initials(game) {
+function initials(game) {
   const words = game.replace(/\([^)]*\)/g, " ").split(/[^\p{L}\p{N}]+/u).filter(Boolean);
   const telling = words.filter((w) => !SMALL_WORDS.has(w.toLowerCase()));
   const use = telling.length ? telling : words;
@@ -32,14 +32,14 @@ export function initials(game) {
 
 const hue = (game) => [...game].reduce((sum, ch) => (sum * 31 + ch.codePointAt(0)) % 360, 17);
 
-export function coverPlaceholder(game, className = "") {
+function coverPlaceholder(game, className = "") {
   const shade = hue(game);
   return h("span", { class: `cover cover-none ${className}`.trim(), "aria-hidden": "true",
     style: { background: `linear-gradient(160deg, hsl(${shade} 45% 42%), hsl(${(shade + 40) % 360} 50% 24%))` } },
   h("span", {}, initials(game)));
 }
 
-export function coverUrl(game) {
+function coverUrl(game) {
   const version = known?.[game];
   return `/api/covers?game=${encodeURIComponent(game)}${version ? `&v=${version}` : ""}`;
 }

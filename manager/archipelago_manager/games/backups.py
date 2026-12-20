@@ -292,10 +292,6 @@ def prepare_restore(archive: Path, *, by: str, filename: str) -> dict:
     return found
 
 
-def restore_waiting() -> bool:
-    return (CONFIG.data_dir / PENDING / _PLAN).is_file()
-
-
 def apply_restore() -> dict | None:
     """At startup, before the database is opened: a backup that prepare_restore made ready takes the place of the data.
     What it replaces moves into before-restore-<time>/ in the data folder, to be deleted by hand once it is not needed.

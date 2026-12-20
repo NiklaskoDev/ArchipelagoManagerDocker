@@ -3,7 +3,7 @@
 // their latest games. The numbers count all their games; the list names only the ones the viewer sees.
 import { h, clear, fmtAgo, fmtDay, fmtSpan } from "../util.js";
 import { get } from "../api.js";
-import { badge, empty, progressBar, progressLabelChars } from "../components.js";
+import { badge, empty, progressBar, progressLabelChars, statTile as tile } from "../components.js";
 import { t, plural, locale } from "../i18n.js";
 import { avatar, friendControl, roleBadge } from "../people.js";
 import { loadCovers, cover } from "../covers.js";
@@ -23,11 +23,6 @@ export default async function render({ root, params, isCurrent, setTitle }) {
     if (!isCurrent()) return;
     setTitle(p.username);
     draw(p);
-  }
-
-  function tile(value, label, sub) {
-    return h("div", { class: "tile" }, h("div", { class: "value" }, value), h("div", { class: "label" }, label),
-      sub ? h("div", { class: "sub muted small" }, sub) : null);
   }
 
   function draw(p) {

@@ -28,7 +28,7 @@ export function jobBadge(status) {
   return h("span", { class: `badge ${kind}` }, label);
 }
 
-export function gameChip(name, missing = false) {
+function gameChip(name, missing = false) {
   return h("span", { class: `chip ${missing ? "missing" : ""}`, title: missing ? t("Not installed on this server") : undefined },
     missing ? icon("alert", 12) : null, name);
 }
@@ -206,7 +206,7 @@ export function progressBar(value, total, { compact = false, labelChars = 0 } = 
 
 export const progressLabelChars = (pairs) => Math.max(0, ...pairs.map(([value, total]) => progressText(value, total).length));
 
-export function copyButton(text, label = t("Copied")) {
+function copyButton(text, label = t("Copied")) {
   return h("button", { class: "btn ghost icon-only sm", type: "button", title: t("Copy"), "aria-label": t("Copy"),
     onclick: () => copyText(text, label) }, icon("copy", 14));
 }
@@ -270,6 +270,55 @@ export function select(options, value) {
   const el = h("select", { class: "input" }, options.map(([val, text]) =>
     h("option", { value: String(val), selected: String(val) === String(value) }, text)));
   return el;
+}
+
+// The generator's options that the Generate page and a sign-up round both have: the spoiler log, race mode, progression
+// balancing and the plando allowed. read() gives them as a job and a template (presets.py) take them; apply() sets them.
+const SPOILER_CHOICES = () => [[1, t("Basic spoiler log")], [0, t("No spoiler log")], [2, t("With playthrough")], [3, t("Playthrough and paths")]];
+const PLANDO = () => [["bosses", t("Bosses")], ["connections", t("Connections")], ["texts", t("Texts")], ["items", t("Items")]];
+export function generationChoices(opts) {
+  const spoiler = select(SPOILER_CHOICES(), opts.spoiler ?? 1);
+  const race = checkbox(t("Race mode"), opts.race, t("Spoiler log is withheld and patches are encrypted where supported."));
+  const skipBalance = checkbox(t("Skip progression balancing"), opts.skip_prog_balancing);
+  const boxes = PLANDO().map(([key, label]) => ({ key, box: checkbox(label, (opts.plando || ["bosses", "connections", "texts"]).includes(key)) }));
+  const plando = h("div", { class: "stack tight" }, h("span", { class: "field-label" }, t("Allowed plando")), h("div", { class: "row" }, boxes.map((p) => p.box)));
+  return {
+    spoiler, race, skipBalance, plando,
+    read: () => ({ spoiler: Number(spoiler.value), race: race.input.checked, skip_prog_balancing: skipBalance.input.checked,
+      plando: boxes.filter((p) => p.box.input.checked).map((p) => p.key) }),
+    apply(o) {
+      spoiler.value = String(o.spoiler);
+      race.input.checked = o.race;
+      skipBalance.input.checked = o.skip_prog_balancing;
+      for (const p of boxes) p.box.input.checked = o.plando.includes(p.key);
+    },
+  };
+}
+
+// A number with what it counts, and maybe a line under it, in a row of them (a game's recap, a profile)
+export function statTile(value, label, sub) {
+  return h("div", { class: "tile" }, h("div", { class: "value" }, value), h("div", { class: "label" }, label),
+    sub ? h("div", { class: "sub muted small" }, sub) : null);
+}
+
+// A box to drop a file on, or to click (or press Enter on) to choose one, for a file input it hides; it then names the file
+export function dropZone(input, text) {
+  input.hidden = true;
+  const drop = h("div", { class: "dropzone", tabIndex: 0 }, text);
+  const setFile = (file) => {
+    if (!file) return;
+    const transfer = new DataTransfer();
+    transfer.items.add(file);
+    input.files = transfer.files;
+    drop.textContent = file.name;
+  };
+  drop.onclick = () => input.click();
+  drop.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); input.click(); } };
+  drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("over"); };
+  drop.ondragleave = () => drop.classList.remove("over");
+  drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove("over"); setFile(e.dataTransfer.files[0]); };
+  input.onchange = () => setFile(input.files[0]);
+  return drop;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -431,22 +480,9 @@ export function missingRomsPanel(...lists) {
 
 // Uploading a base ROM. `rom` is an entry of /api/roms (or of a missing ROM): {game, setting, file, checked}.
 // `onDone` receives the new list of ROMs.
-export function romUploadModal(rom, onDone) {
-  const input = h("input", { type: "file", hidden: true });
-  const drop = h("div", { class: "dropzone", tabIndex: 0 }, t("Drop the ROM here, or click to choose it"));
-  const setFile = (file) => {
-    if (!file) return;
-    const transfer = new DataTransfer();
-    transfer.items.add(file);
-    input.files = transfer.files;
-    drop.textContent = file.name;
-  };
-  drop.onclick = () => input.click();
-  drop.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); input.click(); } };
-  drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("over"); };
-  drop.ondragleave = () => drop.classList.remove("over");
-  drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove("over"); setFile(e.dataTransfer.files[0]); };
-  input.onchange = () => setFile(input.files[0]);
+function romUploadModal(rom, onDone) {
+  const input = h("input", { type: "file" });
+  const drop = dropZone(input, t("Drop the ROM here, or click to choose it"));
   const note = h("div", { class: "muted small" });
   const submit = h("button", { class: "btn primary", type: "button" }, icon("upload", 14), t("Upload"));
   submit.onclick = action(async () => {
@@ -639,7 +675,7 @@ export function canLaunch(game) {
 // connect. A server that has no password ignores whatever the client sends.
 const NO_PASSWORD = "None";
 
-export function launchLink(game, slot) {
+function launchLink(game, slot) {
   const password = encodeURIComponent(game.password || NO_PASSWORD);
   return `archipelago://${encodeURIComponent(slot.name)}:${password}@${game.address}?game=${encodeURIComponent(slot.game)}`;
 }

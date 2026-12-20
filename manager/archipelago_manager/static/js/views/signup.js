@@ -1,11 +1,8 @@
 import { h, clear, icon, toast, action, confirmDialog, openModal, fmtAgo, fmtDate, fmtUntil, toLocalInput, fromLocalInput } from "../util.js";
 import { api, get, post, patch, del, state } from "../api.js";
-import { banner, badge, chips, field, checkbox, select, missingGamesPanel, missingRomsPanel, promptMissingGames, presetBar, gameSettingsSection } from "../components.js";
+import { banner, badge, chips, field, checkbox, select, generationChoices, missingGamesPanel, missingRomsPanel, promptMissingGames, presetBar, gameSettingsSection } from "../components.js";
 import { t, plural, tServer, lang, live } from "../i18n.js";
 import { every } from "../live.js";
-
-const SPOILER_CHOICES = () => [[1, t("Basic spoiler log")], [0, t("No spoiler log")], [2, t("With playthrough")], [3, t("Playthrough and paths")]];
-const PLANDO = () => [["bosses", t("Bosses")], ["connections", t("Connections")], ["texts", t("Texts")], ["items", t("Items")]];
 
 export function signupBadge(signup) {
   if (signup.status === "open") return signup.open ? badge(t("Open for entries"), "ok") : badge(t("Closing…"), "warn");
@@ -141,27 +138,18 @@ export async function openSignupForm({ signup = null, onSaved }) {
 
   const autoGenerate = checkbox(t("Generate the game automatically when sign-ups close"), signup ? signup.auto_generate : true);
   const hostAfter = checkbox(t("Start the server once the game is generated"), opts.host_after);
-  const spoiler = select(SPOILER_CHOICES(), opts.spoiler);
-  const race = checkbox(t("Race mode"), opts.race, t("Spoiler log is withheld and patches are encrypted where supported."));
-  const skipBalance = checkbox(t("Skip progression balancing"), opts.skip_prog_balancing);
-  const plando = PLANDO().map(([key, label]) => ({ key, box: checkbox(label, opts.plando.includes(key)) }));
+  const generation = generationChoices(opts);
   const gameSettings = presetData.server_defaults ? gameSettingsSection(opts.server_options, presetData.server_defaults) : null;
   const generationDetails = h("details", {}, h("summary", { class: "muted" }, t("Generation options")),
     h("div", { class: "stack", style: { marginTop: "10px" } },
-      field(t("Spoiler log"), spoiler), h("div", { class: "stack tight" }, race, skipBalance),
-      h("div", { class: "stack tight" }, h("span", { class: "field-label" }, t("Allowed plando")), h("div", { class: "row" }, plando.map((p) => p.box)))));
+      field(t("Spoiler log"), generation.spoiler), h("div", { class: "stack tight" }, generation.race, generation.skipBalance), generation.plando));
 
   // what a template (presets.py) holds, as far as a round has it: no meta.yaml and no Archipelago version of its own
   function readOptions() {
-    return { spoiler: Number(spoiler.value), race: race.input.checked, skip_prog_balancing: skipBalance.input.checked,
-      plando: plando.filter((p) => p.box.input.checked).map((p) => p.key), host_after: hostAfter.input.checked,
-      meta: null, ap_version: null, server_options: gameSettings ? gameSettings.read() : null };
+    return { ...generation.read(), host_after: hostAfter.input.checked, meta: null, ap_version: null, server_options: gameSettings ? gameSettings.read() : null };
   }
   function applyOptions(o) {
-    spoiler.value = String(o.spoiler);
-    race.input.checked = o.race;
-    skipBalance.input.checked = o.skip_prog_balancing;
-    for (const p of plando) p.box.input.checked = o.plando.includes(p.key);
+    generation.apply(o);
     hostAfter.input.checked = o.host_after;
     generationDetails.open = true;
     gameSettings?.apply(o.server_options);
@@ -179,8 +167,7 @@ export async function openSignupForm({ signup = null, onSaved }) {
       name: name.value, description: description.value, deadline: when, slots_per_user: Number(perUser.value),
       allowed_games: allowed, auto_generate: autoGenerate.input.checked, mystery: mysteryBox.input.checked,
       ...(mysteryBox.input.checked && weights.value !== weightsText ? { mystery_weights: weights.value } : {}),
-      options: { spoiler: Number(spoiler.value), race: race.input.checked, skip_prog_balancing: skipBalance.input.checked,
-        plando: plando.filter((p) => p.box.input.checked).map((p) => p.key), host_after: hostAfter.input.checked,
+      options: { ...generation.read(), host_after: hostAfter.input.checked,
         server_options: gameSettings ? gameSettings.read() : opts.server_options },
     };
     let result;

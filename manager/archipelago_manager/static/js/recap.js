@@ -4,13 +4,9 @@
 import { h, fmtSpan } from "./util.js";
 import { t, plural, locale } from "./i18n.js";
 import { raceTime } from "./progresschart.js";
+import { statTile as tile } from "./components.js";
 
 const number = (n) => n.toLocaleString(locale);
-
-function tile(value, label, sub) {
-  return h("div", { class: "tile" }, h("div", { class: "value" }, value), h("div", { class: "label" }, label),
-    sub ? h("div", { class: "sub muted small" }, sub) : null);
-}
 
 export function recapSection(r) {
   // a race is timed to the second, from its planned start

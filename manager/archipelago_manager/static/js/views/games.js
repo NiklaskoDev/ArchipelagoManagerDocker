@@ -1,6 +1,6 @@
 import { h, clear, icon, openModal, toast, action, setText, withNodes } from "../util.js";
 import { api, get, post, del, isAdmin, isOrganizer } from "../api.js";
-import { pageHeader, empty, stateBadge, chips, badge, banner, controlButtons, copyField, checkbox, field, promptMissingGames, apVersionField,
+import { pageHeader, empty, stateBadge, chips, badge, banner, controlButtons, copyField, checkbox, dropZone, field, promptMissingGames, apVersionField,
   gamesTabs, canLaunch, playButton, gameSelection, watchUrl } from "../components.js";
 import { t, tServer, plural } from "../i18n.js";
 import { every } from "../live.js";
@@ -116,20 +116,7 @@ export default async function render({ root, cleanup, isCurrent }) {
     const name = h("input", { class: "input", placeholder: t("Defaults to the file name") });
     const start = checkbox(t("Start the server right away"), true);
     const note = h("div", { class: "muted small" });
-    const drop = h("div", { class: "dropzone", tabIndex: 0 }, t("Drop the generator's .zip (or a .archipelago file) here, or click to choose"));
-    const setFile = (file) => {
-      if (!file) return;
-      const transfer = new DataTransfer();
-      transfer.items.add(file);
-      input.files = transfer.files;
-      drop.textContent = `${file.name}`;
-    };
-    drop.onclick = () => input.click();
-    drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("over"); };
-    drop.ondragleave = () => drop.classList.remove("over");
-    drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove("over"); setFile(e.dataTransfer.files[0]); };
-    input.onchange = () => setFile(input.files[0]);
-    input.hidden = true;
+    const drop = dropZone(input, t("Drop the generator's .zip (or a .archipelago file) here, or click to choose"));
     const submit = h("button", { class: "btn primary", type: "button" }, icon("upload", 14), t("Upload and add"));
     submit.onclick = action(async () => {
       if (!input.files[0]) throw new Error(t("Choose a file first"));

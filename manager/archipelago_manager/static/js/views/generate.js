@@ -1,13 +1,10 @@
-import { h, clear, icon, toast, action, fmtAgo, fmtDuration, setText } from "../util.js";
+import { h, clear, icon, toast, action, fmtAgo, setText } from "../util.js";
 import { api, get, isAdmin, isOrganizer, state } from "../api.js";
-import { pageHeader, chips, banner, badge, field, checkbox, select, jobBadge, missingGamesPanel, missingRomsPanel, promptMissingGames, empty, apVersionField,
+import { pageHeader, chips, banner, badge, field, checkbox, generationChoices, jobBadge, missingGamesPanel, missingRomsPanel, promptMissingGames, empty, apVersionField,
   presetBar, gameSettingsSection, byGame, SEVERAL_GAMES as SEVERAL } from "../components.js";
 import { t, tServer, plural } from "../i18n.js";
 import { every } from "../live.js";
 import { loadCovers, cover } from "../covers.js";
-
-const SPOILER_CHOICES = () => [[1, t("Basic spoiler log")], [0, t("No spoiler log")], [2, t("With playthrough")], [3, t("Playthrough and paths")]];
-const PLANDO = () => [["bosses", t("Bosses")], ["connections", t("Connections")], ["texts", t("Texts")], ["items", t("Items")]];
 
 export default async function render({ root, cleanup, isCurrent, query }) {
   const admin = isAdmin();
@@ -132,11 +129,8 @@ export default async function render({ root, cleanup, isCurrent, query }) {
 
   // options -------------------------------------------------------------------------------------------------------------
   const name = h("input", { class: "input", placeholder: t("Optional, e.g. Friday run"), maxLength: 120, value: source?.name || "" });
-  const spoiler = select(SPOILER_CHOICES(), opts.spoiler ?? 1);
+  const generation = generationChoices(opts);
   const seed = h("input", { class: "input", inputMode: "numeric", placeholder: t("Random"), pattern: "[0-9]*" });
-  const race = checkbox(t("Race mode"), !!opts.race, t("Spoiler log is withheld and patches are encrypted where supported."));
-  const skipBalance = checkbox(t("Skip progression balancing"), !!opts.skip_prog_balancing);
-  const plando = PLANDO().map(([key, label]) => ({ key, box: checkbox(label, (opts.plando || ["bosses", "connections", "texts"]).includes(key)) }));
   const meta = h("textarea", { class: "input", rows: 8, placeholder: t("meta_description: My meta file\nnull:\n  progression_balancing: 50"), spellcheck: false, value: source?.meta || "" });
   const version = apVersionField(apVersions, opts.ap_version || "");
   const metaDetails = h("details", { open: !!source?.meta }, h("summary", { class: "muted" }, t("Advanced: meta.yaml")),
@@ -148,16 +142,11 @@ export default async function render({ root, cleanup, isCurrent, query }) {
 
   // what a template (presets.py) holds: everything but the name, the seed and the players
   function readOptions() {
-    return { spoiler: Number(spoiler.value), race: race.input.checked, skip_prog_balancing: skipBalance.input.checked,
-      plando: plando.filter((p) => p.box.input.checked).map((p) => p.key), host_after: hostAfter.input.checked,
-      meta: meta.value.trim() || null, ap_version: version ? version.read() || null : null,
+    return { ...generation.read(), host_after: hostAfter.input.checked, meta: meta.value.trim() || null, ap_version: version ? version.read() || null : null,
       server_options: gameSettings ? gameSettings.read() : null };
   }
   function applyOptions(o) {
-    spoiler.value = String(o.spoiler);
-    race.input.checked = o.race;
-    skipBalance.input.checked = o.skip_prog_balancing;
-    for (const p of plando) p.box.input.checked = o.plando.includes(p.key);
+    generation.apply(o);
     hostAfter.input.checked = o.host_after;
     meta.value = o.meta || "";
     if (o.meta) metaDetails.open = true;
@@ -183,9 +172,8 @@ export default async function render({ root, cleanup, isCurrent, query }) {
     if (seed.value && !/^\d+$/.test(seed.value.trim())) throw new Error(t("The seed must be a number"));
     try {
       const job = await api("POST", "/api/jobs", {
-        config_ids: [...selected], name: name.value || null, spoiler: Number(spoiler.value), race: race.input.checked,
-        seed: seed.value.trim() ? Number(seed.value.trim()) : null, skip_prog_balancing: skipBalance.input.checked,
-        plando: plando.filter((p) => p.box.input.checked).map((p) => p.key), meta: meta.value.trim() || null,
+        config_ids: [...selected], name: name.value || null, ...generation.read(),
+        seed: seed.value.trim() ? Number(seed.value.trim()) : null, meta: meta.value.trim() || null,
         host_after: hostAfter.input.checked, ap_version: version ? version.read() || null : null,
         ...(gameSettings ? { server_options: gameSettings.read() } : {}),
       });
@@ -253,10 +241,10 @@ export default async function render({ root, cleanup, isCurrent, query }) {
       h("div", { class: "card stack section" },
         h("h2", {}, t("Options")),
         presets.node,
-        h("div", { class: "form-grid" }, field(t("Name"), name, t("Shown in the games list")), field(t("Spoiler log"), spoiler), field(t("Seed"), seed, t("Leave empty for a random seed")),
+        h("div", { class: "form-grid" }, field(t("Name"), name, t("Shown in the games list")), field(t("Spoiler log"), generation.spoiler), field(t("Seed"), seed, t("Leave empty for a random seed")),
           version?.node),
-        h("div", { class: "stack tight" }, race, skipBalance, hostAfter),
-        h("div", { class: "stack tight" }, h("span", { class: "field-label" }, t("Allowed plando")), h("div", { class: "row" }, plando.map((p) => p.box))),
+        h("div", { class: "stack tight" }, generation.race, generation.skipBalance, hostAfter),
+        generation.plando,
         metaDetails, gameSettings?.node,
         errorHost, h("div", { class: "row" }, submit)),
       h("div", { class: "section" }, h("div", { class: "section-head" }, h("h2", {}, t("Recent jobs"))), jobsHost));
