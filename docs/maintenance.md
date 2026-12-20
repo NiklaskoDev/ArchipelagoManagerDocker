@@ -17,7 +17,9 @@ Everything lives in the `/config` volume:
 | `ap-versions/<version>/` | A further Archipelago version: its source with its own `host.yaml` and custom worlds, and its Python environment |
 
 Back up the whole folder. Game saves are written every minute and when a server stops, so stopping the container
-(`docker stop`, allow 30 s) saves everything. Without stopping anything, *Admin → Settings → Backup of everything*
+(`docker stop`, allow 30 s) saves everything. The database waits for the disk only every so often, not after each
+change: a power cut or a crash of the host (not of the container) can lose the last moments of changes before it, but
+does not damage the database. Without stopping anything, *Admin → Settings → Backup of everything*
 downloads the folder as one zip, with a consistent copy of the database (`tmp/`, the generated templates and the
 further Archipelago versions are left out: after a restore, *Install again* brings a version back). To restore it,
 *Restore from a backup…* in the same place uploads the zip and restarts the manager with it; the data it replaces
