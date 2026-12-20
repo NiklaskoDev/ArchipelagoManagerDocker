@@ -37,7 +37,14 @@ RUN python -m venv /opt/venv-ap \
     done
 
 # Optional but worthwhile: Archipelago falls back to pure Python without this, which is slower for large multiworlds.
-RUN /opt/venv-ap/bin/cythonize -b -i _speedups.pyx
+# Then out with what only building and testing needed: Cython and the generated C source (NetUtils imports the
+# compiled module; a further Archipelago version installs its own), pip (the requirements are baked in, the manager
+# turns Archipelago's own updating off, and a further version's environment gets its pip from Python itself), and the
+# tests of Archipelago and its worlds, which nothing else imports.
+RUN /opt/venv-ap/bin/cythonize -b -i _speedups.pyx \
+ && rm -rf build _speedups.c _speedups.cpp test worlds/*/test worlds/*/tests \
+ && /opt/venv-ap/bin/python -m pip uninstall -y -q cython \
+ && /opt/venv-ap/bin/python -m pip uninstall -y -q pip
 
 # Archipelago expects a Players folder and a manifest.json in its install directory when that directory is read-only
 # for the running user, which is how this image runs. Without them every start fails with FileNotFoundError.
@@ -54,19 +61,21 @@ FROM python:${PYTHON_VERSION}-slim-bookworm AS manager
 ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 COPY manager/requirements.txt /tmp/requirements.txt
 RUN python -m venv /opt/venv-manager \
- && /opt/venv-manager/bin/pip install -r /tmp/requirements.txt
+ && /opt/venv-manager/bin/pip install -r /tmp/requirements.txt \
+ && /opt/venv-manager/bin/python -m pip uninstall -y -q pip
 
 # ---------------------------------------------------------------------------------------------------------------------
-# Stage 3: the web UI's files as browsers get them: scripts and styles without comments and spaces, and a gzip and a
-# brotli copy of each text file (docker/build-assets.mjs). The same for every platform, so built once, on the builder's
-# own.
+# Stage 3: the manager's code, with the web UI's files as browsers get them: scripts and styles without comments and
+# spaces, and a gzip and a brotli copy of each text file (docker/build-assets.mjs). The same for every platform, so made
+# once, on the builder's own. The whole folder, so that the image gets it in one piece, not the plain files under the
+# built ones.
 # ---------------------------------------------------------------------------------------------------------------------
 FROM --platform=$BUILDPLATFORM node:22-alpine AS assets
 WORKDIR /build
 RUN npm install --no-audit --no-fund --loglevel=error esbuild@0.25.10
 COPY docker/build-assets.mjs ./
-COPY manager/archipelago_manager/static /static
-RUN node build-assets.mjs /static
+COPY manager /manager
+RUN node build-assets.mjs /manager/archipelago_manager/static
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Final image
@@ -90,8 +99,7 @@ RUN apt-get update \
 COPY --from=archipelago /opt/archipelago /opt/archipelago
 COPY --from=archipelago /opt/venv-ap /opt/venv-ap
 COPY --from=manager /opt/venv-manager /opt/venv-manager
-COPY manager /app/manager
-COPY --from=assets /static /app/manager/archipelago_manager/static
+COPY --from=assets /manager /app/manager
 COPY docker/entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh \
  && /opt/venv-manager/bin/python -m compileall -q /app/manager
