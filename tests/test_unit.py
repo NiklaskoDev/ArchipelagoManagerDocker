@@ -658,6 +658,25 @@ def test_pages_preload_what_their_modules_import(tmp_path, monkeypatch):
                     + '</head><body><script type="module" src="/v/b2/js/app.js"></script></body></html>')
     assert main.module_imports("b2", "js/watch.js") == ("js/api.js", "js/i18n.js", "js/util.js", "js/deep/more.js")
     assert main.page_html("<head></head><p>no modules</p>", "b2") == "<head></head><p>no modules</p>"
+    # the dictionary i18n.js fetches, along with the scripts, for a page that shows another language than English
+    dictionary = '<link rel="preload" href="/v/b2/js/i18n/de.json" as="fetch" crossorigin>\n</head>'
+    assert dictionary in main.page_html(page, "b2", "de")
+    assert "i18n/de.json" not in main.page_html(page.replace("js/app.js", "js/side.js"), "b2", "de")  # no i18n.js
+
+
+def test_a_page_names_the_dictionary_of_the_language_it_will_show():
+    """As i18n.js chooses: the language chosen in this browser (its cookie), else the first one the browser asks for
+    that there is a dictionary for; English has none (main.page_language)."""
+    from archipelago_manager.main import dictionaries, page_language
+    assert {"de", "fr", "nl"} <= dictionaries() and "en" not in dictionaries()
+    assert page_language("fr", "de-DE,de;q=0.9") == "fr"
+    assert page_language("en", "de-DE,de;q=0.9") is None  # English chosen
+    assert page_language(None, "de-DE,de;q=0.9,en;q=0.8") == "de"
+    assert page_language(None, "es-ES,es;q=0.9,nl;q=0.8,en;q=0.7") == "nl"  # no Spanish
+    assert page_language(None, "es, en-GB;q=0.9, fr;q=0.8") is None  # English comes first
+    assert page_language(None, "fr;q=0.5, de;q=0.9") == "de"  # by weight
+    assert page_language(None, "de;q=0, fr;q=0.3") == "fr"  # q=0 turns it down
+    assert page_language("xx", "nl") == "nl" and page_language(None, "") is None and page_language(None, "*") is None
 
 
 def test_the_web_ui_is_sent_compressed_to_browsers_that_take_it(tmp_path):

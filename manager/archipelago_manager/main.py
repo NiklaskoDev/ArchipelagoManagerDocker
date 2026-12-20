@@ -430,14 +430,42 @@ def module_imports(build: str, entry: str) -> tuple[str, ...]:
     return tuple(found)
 
 
-def page_html(text: str, build: str) -> str:
+def page_html(text: str, build: str, language: str | None = None) -> str:
     """A page of the web UI as browsers get it: its scripts and styles from /v/<build>/ (ui_build), and a modulepreload
     for each script its modules import. A browser otherwise finds them one level of imports at a time, a round trip
-    each: app.js imports i18n.js, which imports …; with the list it asks for all of them at once."""
-    preload = "".join(f'<link rel="modulepreload" href="/v/{build}/{path}">\n'
-                      for entry in _MODULE_SCRIPT.findall(text) for path in sorted(module_imports(build, entry)))
+    each: app.js imports i18n.js, which imports …; with the list it asks for all of them at once. With a language
+    (page_language), the dictionary i18n.js fetches first thing comes along too, rather than after the scripts."""
+    imports = [path for entry in _MODULE_SCRIPT.findall(text) for path in sorted(module_imports(build, entry))]
+    preload = "".join(f'<link rel="modulepreload" href="/v/{build}/{path}">\n' for path in imports)
+    if language and "js/i18n.js" in imports:  # (as i18n.js fetches it: same address, same mode)
+        preload += f'<link rel="preload" href="/v/{build}/js/i18n/{language}.json" as="fetch" crossorigin>\n'
     text = _PAGE_ASSET.sub(lambda m: f'{m[1]}="/v/{build}/{m[2]}"', text)
     return text.replace("</head>", preload + "</head>", 1) if preload else text
+
+
+@functools.lru_cache(maxsize=1)
+def dictionaries() -> frozenset[str]:
+    """The languages the web UI has a dictionary for (static/js/i18n/<code>.json). English, its own, needs none."""
+    return frozenset(path.stem for path in (STATIC_DIR / "js" / "i18n").glob("*.json"))
+
+
+def page_language(cookie: str | None, accept_language: str) -> str | None:
+    """The language of the dictionary a page will fetch, as i18n.js chooses it: the one chosen in this browser (which it
+    keeps in a cookie for this), else the first the browser asks for that there is one for. None for English."""
+    known = dictionaries() | {"en"}
+    if cookie in known:
+        return None if cookie == "en" else cookie
+    asked = []
+    for position, part in enumerate(accept_language.split(",")):
+        tag, *params = (piece.strip() for piece in part.split(";"))
+        try:
+            weight = float(next((p[2:] for p in params if p.startswith("q=")), "1"))
+        except ValueError:
+            continue
+        if weight > 0:
+            asked.append((-weight, position, tag.split("-")[0].lower()))
+    language = next((code for *_, code in sorted(asked) if code in known), "en")
+    return None if language == "en" else language
 
 
 # The compressed copies the image has next to each of the web UI's text files (docker/build-assets.mjs), best first:
@@ -456,7 +484,9 @@ class WebUIFiles(StaticFiles):
 
     def file_response(self, full_path, stat_result: os.stat_result, scope, status_code: int = 200) -> Response:
         if self.pages and str(full_path).endswith(".html"):
-            text = page_html(Path(full_path).read_text(encoding="utf-8"), ui_build())
+            request = Request(scope)
+            language = page_language(request.cookies.get("apm-language"), request.headers.get("accept-language", ""))
+            text = page_html(Path(full_path).read_text(encoding="utf-8"), ui_build(), language)
             return HTMLResponse(text, status_code=status_code, headers={"Cache-Control": "no-store"})
         request_headers = Headers(scope=scope)
         accept_encoding = request_headers.get("accept-encoding", "")

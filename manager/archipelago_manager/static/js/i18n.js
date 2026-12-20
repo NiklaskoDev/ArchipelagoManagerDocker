@@ -20,6 +20,13 @@ function stored() {
   try { return localStorage.getItem(STORAGE_KEY); } catch { return null; }
 }
 
+// The choice also goes into a cookie, so that the server can name its dictionary in the next page (main.py
+// page_html), which the browser then fetches with the page's scripts instead of after them
+function tellServer(code) {
+  document.cookie = LANGUAGES[code] ? `${STORAGE_KEY}=${code}; path=/; max-age=31536000; samesite=lax`
+    : `${STORAGE_KEY}=; path=/; max-age=0; samesite=lax`;
+}
+
 // The languages the browser asks for, best first. Some systems report tags Intl refuses ("en-US@posix"), which would
 // break every date on the page, so those are left out.
 function browserLocales() {
@@ -33,6 +40,11 @@ function browserLocales() {
 // These are live bindings: setLanguage() changes them, and every module that imports them sees the new value.
 export let lang = LANGUAGES[stored()] ? stored()
   : browserLocales().map((tag) => tag.split("-")[0].toLowerCase()).find((code) => LANGUAGES[code]) || "en";
+{  // a choice made before there was a cookie, or one made in this browser's other tab
+  const chosen = LANGUAGES[stored()] ? stored() : null;
+  const told = new RegExp(`(?:^|; )${STORAGE_KEY}=([^;]*)`).exec(document.cookie)?.[1] || null;
+  if (told !== chosen) tellServer(chosen);
+}
 export let locale = LOCALES[lang];
 let pluralRules = new Intl.PluralRules(locale);
 let strings = {}, server = {}, patterns = [];
@@ -140,6 +152,7 @@ export async function setLanguage(code) {
   if (!LANGUAGES[code] || code === lang) return false;
   use(code, await dictionary(code));
   try { localStorage.setItem(STORAGE_KEY, code); } catch { /* private mode: the choice lasts until reload only */ }
+  tellServer(code);
   document.dispatchEvent(new Event("apm-language"));
   return true;
 }
