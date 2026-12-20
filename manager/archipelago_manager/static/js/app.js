@@ -7,26 +7,27 @@ import { liveControl } from "./live.js";
 import { notificationsDialog, forgetThisBrowser, registerServiceWorker } from "./notifications.js";
 import { profileHref } from "./people.js";
 
-// path, page, section of the nav, and the title of the browser tab (a page with a name of its own sets it: setTitle)
+// path, page (its module in views/), section of the nav, and the title of the browser tab (a page with a name of its
+// own sets it: setTitle)
 const ROUTES = [
-  [/^\/?$/, () => import("./views/dashboard.js"), "home", () => t("Dashboard")],
-  [/^\/games$/, () => import("./views/games.js"), "games", () => t("Games")],
-  [/^\/games\/(\d+)$/, () => import("./views/game.js"), "games", () => t("Games")],
-  [/^\/archive$/, () => import("./views/archive.js"), "games", () => t("Archive")],
-  [/^\/configs$/, () => import("./views/configs.js"), "configs", () => (isAdmin() ? t("Player YAMLs") : t("My YAMLs"))],
-  [/^\/configs\/new$/, () => import("./views/config-edit.js"), "configs", () => t("New YAML")],
-  [/^\/configs\/(\d+)$/, () => import("./views/config-edit.js"), "configs", () => t("My YAMLs")],
-  [/^\/friends$/, () => import("./views/friends.js"), null, () => t("Friends")],
-  [/^\/users\/([^/]+)$/, () => import("./views/profile.js"), null, () => t("Profile")],
-  [/^\/generate$/, () => import("./views/generate.js"), "generate", () => t("Generate")],
-  [/^\/jobs\/(\d+)$/, () => import("./views/job.js"), "generate", () => t("Generation")],
-  [/^\/signups$/, () => import("./views/signups.js"), "signups", () => t("Sign-ups")],
-  [/^\/signups\/(\d+)$/, () => import("./views/signup.js"), "signups", () => t("Sign-ups")],
-  [/^\/worlds$/, () => import("./views/worlds.js"), "worlds", () => t("Custom AP Worlds")],
-  [/^\/admin\/users$/, () => import("./views/admin-users.js"), "admin", () => t("Users")],
-  [/^\/admin\/settings$/, () => import("./views/admin-settings.js"), "admin", () => t("Settings")],
-  [/^\/admin\/log$/, () => import("./views/admin-log.js"), "admin", () => t("Log")],
-  [/^\/tokens$/, () => import("./views/tokens.js"), null, () => t("API tokens")],
+  [/^\/?$/, "dashboard", "home", () => t("Dashboard")],
+  [/^\/games$/, "games", "games", () => t("Games")],
+  [/^\/games\/(\d+)$/, "game", "games", () => t("Games")],
+  [/^\/archive$/, "archive", "games", () => t("Archive")],
+  [/^\/configs$/, "configs", "configs", () => (isAdmin() ? t("Player YAMLs") : t("My YAMLs"))],
+  [/^\/configs\/new$/, "config-edit", "configs", () => t("New YAML")],
+  [/^\/configs\/(\d+)$/, "config-edit", "configs", () => t("My YAMLs")],
+  [/^\/friends$/, "friends", null, () => t("Friends")],
+  [/^\/users\/([^/]+)$/, "profile", null, () => t("Profile")],
+  [/^\/generate$/, "generate", "generate", () => t("Generate")],
+  [/^\/jobs\/(\d+)$/, "job", "generate", () => t("Generation")],
+  [/^\/signups$/, "signups", "signups", () => t("Sign-ups")],
+  [/^\/signups\/(\d+)$/, "signup", "signups", () => t("Sign-ups")],
+  [/^\/worlds$/, "worlds", "worlds", () => t("Custom AP Worlds")],
+  [/^\/admin\/users$/, "admin-users", "admin", () => t("Users")],
+  [/^\/admin\/settings$/, "admin-settings", "admin", () => t("Settings")],
+  [/^\/admin\/log$/, "admin-log", "admin", () => t("Log")],
+  [/^\/tokens$/, "tokens", null, () => t("API tokens")],
 ];
 
 const app = document.getElementById("app");
@@ -58,6 +59,27 @@ function setTitle(text, count = 0) {
   drawTitle();
 }
 
+const loadPage = (page) => import(`./views/${page}.js`);
+
+// Pages ahead of time: the module of the page a link leads to (and what it imports) loads as soon as the pointer is
+// on the link or it has the focus, the moment before the click; those of the menu once the first page is drawn and
+// the browser has nothing else to do. A module loads once, so the page then starts at once.
+const ahead = new Set();
+function loadAhead(href) {
+  const path = href?.startsWith("#") ? href.slice(1).split("?")[0] : null;
+  const page = path === null ? null : ROUTES.find(([re]) => re.test(path))?.[1];
+  if (!page || ahead.has(page)) return;
+  ahead.add(page);
+  loadPage(page).catch(() => {});  // a page that cannot load says so when it is opened (route)
+}
+const linkAhead = (e) => loadAhead(e.target.closest?.("a[href^='#/']")?.getAttribute("href"));
+document.addEventListener("pointerover", linkAhead);
+document.addEventListener("focusin", linkAhead);
+const whenIdle = window.requestIdleCallback || ((fn) => setTimeout(fn, 2000));
+function menuAhead() {
+  whenIdle(() => app.querySelectorAll("#main-nav a[href^='#/']").forEach((link) => loadAhead(link.getAttribute("href"))));
+}
+
 async function route() {
   const hash = location.hash || "#/";
   if (dirtyCheck?.() && currentHash !== null && hash !== currentHash) {
@@ -74,7 +96,7 @@ async function route() {
   }
   currentHash = hash;
   const [path, queryString = ""] = hash.slice(1).split("?");
-  const match = ROUTES.map(([re, load, section, title]) => [re.exec(path), load, section, title]).find(([m]) => m);
+  const match = ROUTES.map(([re, page, section, title]) => [re.exec(path), page, section, title]).find(([m]) => m);
   runCleanups();
   const token = ++navToken;
   highlightNav(match ? match[2] : null);
@@ -88,7 +110,7 @@ async function route() {
       h("a", { class: "btn", href: "#/" }, t("Go to the dashboard"))));
     return;
   }
-  const [m, load, section] = match;
+  const [m, page, section] = match;
   if (section === "admin" && !isAdmin()) {  // a link to an admin page: say so instead of asking the server and failing
     clear(view).append(h("div", { class: "empty" }, h("h3", {}, t("Only administrators can open this page.")),
       h("a", { class: "btn", href: "#/" }, t("Go to the dashboard"))));
@@ -96,16 +118,16 @@ async function route() {
   }
   // Each page renders into its own element. A page that is still loading when the user moves on can then only fill
   // its own, already removed element, never the next page.
-  const page = h("div", { class: "page" });
+  const root = h("div", { class: "page" });
   // A page draws once the server answered what it asked; until then it says it is loading instead of staying empty
-  const drawn = new MutationObserver(() => { if (page.firstChild) spinner.remove(); });
+  const drawn = new MutationObserver(() => { if (root.firstChild) spinner.remove(); });
   try {
-    const module = await load();
+    const module = await loadPage(page);
     if (token !== navToken) return;
-    clear(view).append(spinner, page);
-    drawn.observe(page, { childList: true });
+    clear(view).append(spinner, root);
+    drawn.observe(root, { childList: true });
     await module.default({
-      root: page,
+      root,
       params: m.slice(1),
       query: new URLSearchParams(queryString),
       cleanup: (fn) => cleanups.push(fn),
@@ -769,6 +791,7 @@ async function boot() {
   renderShell();
   currentHash = null;
   await route();
+  menuAhead();
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

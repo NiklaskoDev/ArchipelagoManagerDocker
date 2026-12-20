@@ -28,7 +28,10 @@ DATA_DIR=../data AP_DIR=$PWD/../Archipelago AP_PYTHON=$PWD/../ap-venv/bin/python
   brotli copy next to each text file (`docker/build-assets.mjs`, with esbuild); the server sends the best copy a browser
   takes. Each page also lists the scripts its modules import (`<link rel="modulepreload">`, worked out by `main.py`
   from the `import` lines), so keep imports static and at the top level where they are always needed, and use
-  `import()` for what is loaded later.
+  `import()` for what is loaded later. It also names the dictionary of the language the page will show (from the
+  `apm-language` cookie that `i18n.js` keeps, or the browser's languages). Each page's module (`views/`) loads when
+  it is first opened, or before: when the pointer rests on a link to it, and for the menu's pages once the first page
+  is drawn (`app.js`), so a view module should do nothing but define things when it is loaded.
   To try that locally: `npm install esbuild && node docker/build-assets.mjs <copy of the static folder>`.
 - Answers to the API's GETs carry an ETag, and `api.js` keeps the last answer to each: asked again (the pages that
   update themselves ask every few seconds, `live.js`), the server says 304 Not Modified when nothing changed, and the
