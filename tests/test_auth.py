@@ -299,6 +299,8 @@ def test_a_database_from_the_first_version_is_upgraded(tmp_path):
     conn.execute("ALTER TABLE game_slots DROP COLUMN release_reminded_at")
     conn.execute("ALTER TABLE game_slots DROP COLUMN release_reminders")
     conn.execute("DROP TABLE game_covers")
+    for index in ("sessions_user", "sessions_expires", "game_slots_user", "jobs_status", "signups_job", "signups_test_job"):
+        conn.execute(f"DROP INDEX IF EXISTS {index}")  # (v29; some went with their table above)
     conn.execute("PRAGMA user_version = 1")
     conn.commit()
     conn.close()
@@ -309,7 +311,9 @@ def test_a_database_from_the_first_version_is_upgraded(tmp_path):
         games = admin.get("/api/games").json()
         assert [(g["name"], g["single_claim"], g["finished_at"]) for g in games] == [("Old game", False, None)]
         conn = sqlite3.connect(db_path)
-        assert conn.execute("PRAGMA user_version").fetchone()[0] == 28
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == 29
+        indexes = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type = 'index'")}
+        assert {"sessions_user", "game_slots_user", "jobs_status", "signups_job"} <= indexes
         conn.close()
         # tables added since then exist and work
         r = admin.post("/api/signups", json={"name": "After the upgrade"})

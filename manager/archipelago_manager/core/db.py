@@ -15,7 +15,7 @@ from .config import CONFIG
 
 log = logging.getLogger(__name__)
 
-SCHEMA_VERSION = 28
+SCHEMA_VERSION = 29
 
 # Added in schema version 3
 _SIGNUPS = """
@@ -301,6 +301,18 @@ CREATE TABLE game_covers (
 );
 """
 
+# Added in schema version 29: what the manager looks rows up by most often, in tables that grow (sessions, slots and
+# jobs) or that a page polls (a job's sign-up round). IF NOT EXISTS: a database set back to an older version by hand
+# (as the upgrade tests do) still has them.
+_INDEXES = """
+CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id);
+CREATE INDEX IF NOT EXISTS sessions_expires ON sessions(expires_at);
+CREATE INDEX IF NOT EXISTS game_slots_user ON game_slots(user_id);
+CREATE INDEX IF NOT EXISTS jobs_status ON jobs(status);
+CREATE INDEX IF NOT EXISTS signups_job ON signups(job_id);
+CREATE INDEX IF NOT EXISTS signups_test_job ON signups(test_job_id);
+"""
+
 SCHEMA = _USERS + _USERS_INDEX + """
 CREATE TABLE sessions (
     token_hash TEXT PRIMARY KEY,
@@ -443,7 +455,7 @@ CREATE TABLE job_players (
 );
 CREATE INDEX job_players_job ON job_players(job_id);
 """ + _SIGNUPS + _SOURCES + "ALTER TABLE apworld_sources ADD COLUMN latest_asset TEXT; " + \
-    "ALTER TABLE signups ADD COLUMN test_job_id INTEGER;" + _PROGRESS + _AUDIT + _VISITS + _AP_VERSIONS + _API_TOKENS + _SPECTATE_REMINDERS + _MYSTERY + _PRESETS + _SLOTS + _DISCORD_AVATAR + _INVITES + _FRIENDS + _PUSH + _COVERS
+    "ALTER TABLE signups ADD COLUMN test_job_id INTEGER;" + _PROGRESS + _AUDIT + _VISITS + _AP_VERSIONS + _API_TOKENS + _SPECTATE_REMINDERS + _MYSTERY + _PRESETS + _SLOTS + _DISCORD_AVATAR + _INVITES + _FRIENDS + _PUSH + _COVERS + _INDEXES
 
 
 # Upgrades for databases created by older versions: MIGRATIONS[n] turns schema n - 1 into schema n. New databases get
@@ -514,6 +526,7 @@ MIGRATIONS: dict[int, str] = {
         "WHERE player_status IS NOT NULL AND (goal_at IS NOT NULL OR released_at IS NOT NULL "
         "OR game_id IN (SELECT id FROM games WHERE finished_at IS NOT NULL));",
     28: _COVERS,
+    29: _INDEXES,
 }
 
 
@@ -522,6 +535,10 @@ def _connect() -> sqlite3.Connection:
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     conn.execute("PRAGMA busy_timeout = 30000")
+    # With WAL (init_db), NORMAL waits for the disk only when the log is copied into the database, not on every commit:
+    # still safe from corruption, but a power cut may lose the last moments of changes. Each commit is no longer a trip
+    # to the disk, which on an array or share is most of what a write costs.
+    conn.execute("PRAGMA synchronous = NORMAL")
     return conn
 
 
@@ -588,8 +605,7 @@ def query(sql: str, params: Iterable[Any] = ()) -> list[sqlite3.Row]:
 
 
 def query_one(sql: str, params: Iterable[Any] = ()) -> sqlite3.Row | None:
-    rows = query(sql, params)
-    return rows[0] if rows else None
+    return _shared().execute(sql, tuple(params)).fetchone()
 
 
 def execute(sql: str, params: Iterable[Any] = ()) -> int:
