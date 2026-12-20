@@ -631,12 +631,41 @@ def test_pages_load_scripts_and_styles_of_their_build(tmp_path, monkeypatch):
     assert main.ui_build() not in (first, second)
 
 
+def test_pages_preload_what_their_modules_import(tmp_path, monkeypatch):
+    """A page lists every script its modules import, directly or through others (main.page_html), so that the browser
+    asks for them all at once instead of one level of imports after another. Whether the files are minified or not."""
+    from archipelago_manager import main
+    (tmp_path / "js" / "views").mkdir(parents=True)
+    files = {
+        "app.js": 'import { t } from "./i18n.js";\nimport {\n  a,\n  b as c,\n} from "./util.js";\nimport "./side.js";\n'
+                  'export * from "./api.js";\nconst view = () => import("./views/game.js");  // when it is needed\n'
+                  'const u = new URL("./data.js", import.meta.url);',
+        "i18n.js": 'import{x as y}from"./util.js";export{y}from"./deep/more.js";',  # minified
+        "util.js": "export const a = 1, b = 2;", "side.js": "", "api.js": 'import"./i18n.js";export const api=1;',
+        "deep/more.js": 'import d from "../util.js"; export const y = d;', "views/game.js": 'import "../lazy.js";',
+        "watch.js": 'import { api } from "./api.js"; import "../../escape.js"; import "https://cdn.example/x.js";',
+    }
+    for name, text in files.items():
+        (tmp_path / "js" / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / "js" / name).write_text(text)
+    monkeypatch.setattr(main, "STATIC_DIR", tmp_path)
+    page = ('<html><head><link rel="stylesheet" href="style.css"><script src="js/theme.js"></script></head>'
+            '<body><script type="module" src="js/app.js"></script></body></html>')
+    html = main.page_html(page, "b2")
+    assert html == ('<html><head><link rel="stylesheet" href="/v/b2/style.css"><script src="/v/b2/js/theme.js"></script>'
+                    + "".join(f'<link rel="modulepreload" href="/v/b2/js/{name}">\n'
+                              for name in ("api.js", "deep/more.js", "i18n.js", "side.js", "util.js"))
+                    + '</head><body><script type="module" src="/v/b2/js/app.js"></script></body></html>')
+    assert main.module_imports("b2", "js/watch.js") == ("js/api.js", "js/i18n.js", "js/util.js", "js/deep/more.js")
+    assert main.page_html("<head></head><p>no modules</p>", "b2") == "<head></head><p>no modules</p>"
+
+
 def test_the_web_ui_is_sent_compressed_to_browsers_that_take_it(tmp_path):
-    # The image has a gzip copy next to each of the web UI's text files (docker/build-assets.mjs)
+    # The image has a gzip and a brotli copy next to each of the web UI's text files (docker/build-assets.mjs)
     import gzip
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
-    from archipelago_manager.main import WebUIFiles, accepts_gzip
+    from archipelago_manager.main import WebUIFiles, accepts
 
     script = b"export const a=1;" * 200
     (tmp_path / "js").mkdir()
@@ -648,7 +677,7 @@ def test_the_web_ui_is_sent_compressed_to_browsers_that_take_it(tmp_path):
     app.mount("/", WebUIFiles(directory=tmp_path, html=True))
     client = TestClient(app)
 
-    r = client.get("/js/app.js", headers={"Accept-Encoding": "gzip, br"})
+    r = client.get("/js/app.js", headers={"Accept-Encoding": "gzip, deflate"})
     assert r.headers["content-encoding"] == "gzip" and r.headers["vary"] == "Accept-Encoding"
     assert r.headers["content-type"].startswith("text/javascript") and r.content == script  # the client unpacks it
     assert int(r.headers["content-length"]) < len(script)
@@ -664,7 +693,59 @@ def test_the_web_ui_is_sent_compressed_to_browsers_that_take_it(tmp_path):
 
     for header, takes in (("gzip, deflate, br", True), ("", False), ("br", False), ("*", True), ("gzip;q=0", False),
                           ("*, gzip;q=0", False), ("gzip; q=0.5", True), ("GZIP", True), ("*;q=0", False)):
-        assert accepts_gzip(header) is takes, header
+        assert accepts(header, "gzip") is takes, header
+    assert accepts("gzip, br", "br") and not accepts("gzip", "br") and not accepts("br;q=0, *", "br")
+
+    # A brotli copy as well: the browsers that take it get that one (smaller), the others still the gzip copy
+    brotli = b"brotli bytes"  # what is in the copy is not looked at, only sent
+    (tmp_path / "js" / "app.js.br").write_bytes(brotli)
+    with client.stream("GET", "/js/app.js", headers={"Accept-Encoding": "gzip, deflate, br, zstd"}) as br:
+        # (headers only: the client would try to unpack the body)
+        assert br.headers["content-encoding"] == "br" and br.headers["vary"] == "Accept-Encoding"
+        assert int(br.headers["content-length"]) == len(brotli) and br.headers["content-type"].startswith("text/javascript")
+        assert br.headers["etag"] not in (r.headers["etag"], plain.headers["etag"])
+    assert client.get("/js/app.js", headers={"Accept-Encoding": "gzip"}).headers["content-encoding"] == "gzip"
+    assert client.get("/js/app.js", headers={"Accept-Encoding": "br;q=0, gzip"}).headers["content-encoding"] == "gzip"
+    (tmp_path / "js" / "app.js.gz").unlink()  # a copy of one kind only (gzip is not always smaller than a tiny file)
+    assert "content-encoding" not in client.get("/js/app.js", headers={"Accept-Encoding": "gzip"}).headers
+
+
+def test_larger_json_answers_are_sent_gzipped(tmp_path):
+    """The API's larger JSON answers go out gzipped to clients that take it (main.CompressJSON), also when they come
+    in parts, as main.around_requests passes them on; other answers and small ones as they are."""
+    import gzip
+    from fastapi import FastAPI
+    from fastapi.responses import PlainTextResponse, StreamingResponse
+    from fastapi.testclient import TestClient
+    from archipelago_manager.main import CompressJSON
+
+    big = {"items": [f"Item number {n}" for n in range(500)]}
+    app = FastAPI()
+    app.get("/big")(lambda: big)
+    app.get("/small")(lambda: {"ok": True})
+    app.get("/text")(lambda: PlainTextResponse("x" * 5000))
+    app.get("/parts")(lambda: StreamingResponse(iter([b'{"a":', b" " * 5000 + b"1}"]), media_type="application/json"))
+    app.get("/events")(lambda: StreamingResponse(iter([b"data: 1\n\n" * 500]), media_type="text/event-stream"))
+
+    @app.middleware("http")  # like main.around_requests: what it passes on comes in parts
+    async def passing_on(request, call_next):
+        return await call_next(request)
+
+    app.add_middleware(CompressJSON)
+    client = TestClient(app)
+
+    raw = client.get("/big", headers={"Accept-Encoding": "gzip"})
+    assert raw.headers["content-encoding"] == "gzip" and raw.headers["vary"] == "Accept-Encoding" and raw.json() == big
+    sent = int(raw.headers["content-length"])
+    assert sent < len(raw.content) / 5 and sent == len(gzip.compress(raw.content, 6, mtime=0))
+    parts = client.get("/parts", headers={"Accept-Encoding": "gzip"})
+    assert parts.headers["content-encoding"] == "gzip" and parts.json() == {"a": 1}
+    assert "content-encoding" not in client.get("/big", headers={"Accept-Encoding": "identity"}).headers
+    assert "content-encoding" not in client.get("/big", headers={"Accept-Encoding": "gzip;q=0"}).headers
+    for path in ("/small", "/text", "/events"):
+        r = client.get(path, headers={"Accept-Encoding": "gzip"})
+        assert r.status_code == 200 and "content-encoding" not in r.headers, path
+    assert client.get("/big").json() == big
 
 
 def test_worlds_that_did_not_load_whichever_way_archipelago_lists_them():

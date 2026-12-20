@@ -40,7 +40,8 @@ const loaded = { en: {} };  // the dictionaries fetched so far, so switching bac
 
 async function dictionary(code) {
   if (!loaded[code]) {
-    const response = await fetch(new URL(`./i18n/${code}.json`, import.meta.url), { cache: "no-cache" });
+    // from the build's own address, like this script (main.py page_html): the browser may keep it for good
+    const response = await fetch(new URL(`./i18n/${code}.json`, import.meta.url));
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     loaded[code] = await response.json();
   }

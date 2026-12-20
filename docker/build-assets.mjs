@@ -3,7 +3,8 @@
 // - JavaScript and CSS without comments and spaces, and with short local names (esbuild, one file at a time: the
 //   browser still loads them as the separate files they are). The sources in manager/ keep their comments.
 // - The translations (JSON) without spaces.
-// - Next to each text file a gzip copy (app.js.gz), which the server sends to browsers that take it (main.py).
+// - Next to each text file a gzip copy (app.js.gz) and a brotli one (app.js.br, a sixth smaller), which the server
+//   sends to browsers that take them (main.py, WebUIFiles).
 //
 //   npm install esbuild && node build-assets.mjs path/to/static
 //
@@ -21,7 +22,7 @@ if (!process.argv[2] || !fs.statSync(root).isDirectory()) {
 }
 
 const files = fs.readdirSync(root, { recursive: true }).map((name) => path.join(root, name))
-  .filter((file) => fs.statSync(file).isFile() && !file.endsWith(".gz"));
+  .filter((file) => fs.statSync(file).isFile() && !/\.(gz|br)$/.test(file));
 
 // Plain scripts (<script src> without type="module", such as theme.js) are not modules: their top-level names are
 // global and must stay as they are. Every other .js file is a module.
@@ -32,7 +33,17 @@ for (const page of files.filter((file) => file.endsWith(".html"))) {
   }
 }
 
-let before = 0, after = 0, compressed = 0;
+// A compressed copy, if it is smaller, with the file's time: Last-Modified says when the file changed, not when it was
+// compressed
+function writeCopy(file, suffix, data, smallerThan) {
+  if (data.length >= smallerThan) return 0;
+  fs.writeFileSync(file + suffix, data);
+  const { atime, mtime } = fs.statSync(file);
+  fs.utimesSync(file + suffix, atime, mtime);
+  return data.length;
+}
+
+let before = 0, after = 0, gzipped = 0, brotli = 0;
 for (const file of files) {
   const source = fs.readFileSync(file, "utf8");
   let output = null;
@@ -55,14 +66,15 @@ for (const file of files) {
   if (/\.(js|css|json|html|svg)$/.test(file)) {
     const data = fs.readFileSync(file);
     const gz = zlib.gzipSync(data, { level: 9 });
-    if (gz.length < data.length) {
-      fs.writeFileSync(`${file}.gz`, gz);
-      // the same time as the file itself: Last-Modified says when the file changed, not when it was compressed
-      const { atime, mtime } = fs.statSync(file);
-      fs.utimesSync(`${file}.gz`, atime, mtime);
-      compressed += gz.length;
-    }
+    const br = zlib.brotliCompressSync(data, { params: {
+      [zlib.constants.BROTLI_PARAM_QUALITY]: zlib.constants.BROTLI_MAX_QUALITY,
+      [zlib.constants.BROTLI_PARAM_MODE]: zlib.constants.BROTLI_MODE_TEXT,
+      [zlib.constants.BROTLI_PARAM_SIZE_HINT]: data.length,
+    } });
+    gzipped += writeCopy(file, ".gz", gz, data.length);
+    brotli += writeCopy(file, ".br", br, Math.min(gz.length, data.length));
   }
 }
 const kib = (n) => `${(n / 1024).toFixed(1)} KiB`;
-console.log(`web UI: ${kib(before)} of scripts, styles and translations made ${kib(after)}; compressed copies ${kib(compressed)}`);
+console.log(`web UI: ${kib(before)} of scripts, styles and translations made ${kib(after)}; ` +
+            `compressed copies ${kib(gzipped)} (gzip), ${kib(brotli)} (brotli)`);

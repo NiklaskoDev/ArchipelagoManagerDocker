@@ -57,8 +57,9 @@ RUN python -m venv /opt/venv-manager \
  && /opt/venv-manager/bin/pip install -r /tmp/requirements.txt
 
 # ---------------------------------------------------------------------------------------------------------------------
-# Stage 3: the web UI's files as browsers get them: scripts and styles without comments and spaces, and a gzip copy of
-# each text file (docker/build-assets.mjs). The same for every platform, so built once, on the builder's own.
+# Stage 3: the web UI's files as browsers get them: scripts and styles without comments and spaces, and a gzip and a
+# brotli copy of each text file (docker/build-assets.mjs). The same for every platform, so built once, on the builder's
+# own.
 # ---------------------------------------------------------------------------------------------------------------------
 FROM --platform=$BUILDPLATFORM node:22-alpine AS assets
 WORKDIR /build

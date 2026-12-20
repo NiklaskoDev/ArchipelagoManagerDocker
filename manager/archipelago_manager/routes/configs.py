@@ -2,13 +2,12 @@
 from __future__ import annotations
 
 import asyncio
-import gzip
 import hashlib
 import sqlite3
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Response, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile
 from fastapi.responses import FileResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 
@@ -298,18 +297,14 @@ async def _form_schema_path(game: str) -> Path:
 
 
 @router.get("/templates/options")
-async def get_options_form(request: Request, game: str = Query(max_length=200),
+async def get_options_form(game: str = Query(max_length=200),
                            _user: sqlite3.Row = Depends(current_user)) -> Response:
     try:
         path = await _form_schema_path(game)
     except yamlform.NoFormError as e:
         raise HTTPException(404, str(e)) from None
-    data = await asyncio.to_thread(path.read_bytes)
-    # Item and location names make a big game's form half a megabyte; as gzip it is a tenth of that.
-    if "gzip" in request.headers.get("accept-encoding", ""):
-        data = await asyncio.to_thread(gzip.compress, data, 6)
-        return Response(data, media_type="application/json", headers={"Content-Encoding": "gzip", "Vary": "Accept-Encoding"})
-    return Response(data, media_type="application/json", headers={"Vary": "Accept-Encoding"})
+    # half a megabyte for a big game, which goes out gzipped (main.py CompressJSON)
+    return Response(await asyncio.to_thread(path.read_bytes), media_type="application/json")
 
 
 class YamlText(BaseModel):

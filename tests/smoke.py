@@ -70,11 +70,19 @@ assert app_js, f"the page does not load app.js from its build: {page[:500]}"
 with urllib.request.urlopen(urllib.request.Request(BASE + app_js[1], headers={"Accept-Encoding": "gzip"}), timeout=30) as r:
     assert r.headers.get("Content-Encoding") == "gzip", f"app.js is not sent compressed: {dict(r.headers)}"
     assert "immutable" in r.headers.get("Cache-Control", ""), f"app.js may not be kept: {dict(r.headers)}"
-    script = gzip.decompress(r.read()).decode()
+    gzipped = r.read()
+    script = gzip.decompress(gzipped).decode()
 assert not script.startswith("//") and "\n  " not in script, "app.js still has its comments and indentation"
 with urllib.request.urlopen(BASE + app_js[1], timeout=30) as r:  # and plain to a client that does not take gzip
     assert r.headers.get("Content-Encoding") is None and r.read().decode() == script
-step(f"web UI minified and compressed ({len(script) // 1024} KiB of app.js)")
+with urllib.request.urlopen(urllib.request.Request(BASE + app_js[1], headers={"Accept-Encoding": "gzip, br"}), timeout=30) as r:
+    assert r.headers.get("Content-Encoding") == "br", f"app.js is not sent as brotli: {dict(r.headers)}"
+    assert len(r.read()) < len(gzipped), "the brotli copy of app.js is not smaller than the gzip one"
+# what app.js imports is preloaded, all at once (main.py page_html), from the same build
+preloaded = re.findall(r'<link rel="modulepreload" href="(/v/[0-9a-f]+/js/[\w/.-]+\.js)">', page)
+build_dir = app_js[1].removesuffix("js/app.js")
+assert f"{build_dir}js/i18n.js" in preloaded and all(p.startswith(build_dir) for p in preloaded), preloaded
+step(f"web UI minified and compressed ({len(script) // 1024} KiB of app.js), {len(preloaded)} scripts preloaded")
 
 status = call("GET", "/api/auth/status")
 assert status["needs_setup"], "this smoke test needs an instance without users"
