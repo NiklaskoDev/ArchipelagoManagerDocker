@@ -2,6 +2,7 @@
 _shared() and connection() below)."""
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import sqlite3
@@ -565,6 +566,30 @@ def init_db() -> None:
                                f"(v{SCHEMA_VERSION}). Refusing to downgrade.")
     finally:
         conn.close()
+
+
+# What the query planner knows of the data, to choose between indexes (sqlite_stat1): how many rows each table has and
+# how many share a value of each index. Without it, it guesses from the indexes' shape. Each index is sampled, not read
+# through (analysis_limit), so this takes milliseconds even for a large database. At startup, then once a day.
+ANALYSIS_LIMIT = 400  # rows per index
+ANALYZE_EVERY = 24 * 3600  # seconds
+
+
+def analyze() -> None:
+    conn = _connect()
+    try:
+        conn.execute(f"PRAGMA analysis_limit = {ANALYSIS_LIMIT}")
+        conn.execute("ANALYZE")
+    except sqlite3.Error as e:  # busy, say: the statistics are only a help, and the next round makes them
+        log.warning("Could not update the database's statistics: %s", e)
+    finally:
+        conn.close()
+
+
+async def analyze_periodically() -> None:
+    while True:
+        await asyncio.sleep(ANALYZE_EVERY)
+        await asyncio.to_thread(analyze)
 
 
 @contextmanager

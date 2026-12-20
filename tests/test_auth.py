@@ -317,6 +317,8 @@ def test_a_database_from_the_first_version_is_upgraded(tmp_path):
         assert conn.execute("PRAGMA user_version").fetchone()[0] == 29
         indexes = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type = 'index'")}
         assert {"sessions_user", "game_slots_user", "jobs_status", "signups_job"} <= indexes
+        # the query planner's statistics, made at startup (db.analyze)
+        assert "users" in {row[0] for row in conn.execute("SELECT tbl FROM sqlite_stat1")}
         conn.close()
         # tables added since then exist and work
         r = admin.post("/api/signups", json={"name": "After the upgrade"})

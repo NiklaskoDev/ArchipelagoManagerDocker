@@ -87,6 +87,7 @@ async def lifespan(_app: FastAPI):
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     restored = backups.apply_restore()  # a backup of everything an admin put back, before the database opens
     db.init_db()
+    db.analyze()
     if restored:
         audit.restored(restored)
     signups.count_slots()
@@ -101,7 +102,8 @@ async def lifespan(_app: FastAPI):
     tasks = [asyncio.create_task(init_archipelago()), asyncio.create_task(ROOMS.watch_progress()),
              asyncio.create_task(ROOMS.watch_idle()), asyncio.create_task(ROOMS.watch_certificate()),
              asyncio.create_task(signups.run_periodically()), asyncio.create_task(TEXT_CLIENTS.run_periodically()),
-             asyncio.create_task(schedule.run_periodically()), asyncio.create_task(reminders.run_periodically())]
+             asyncio.create_task(schedule.run_periodically()), asyncio.create_task(reminders.run_periodically()),
+             asyncio.create_task(db.analyze_periodically())]
     if CONFIG.update_check:  # both talk to GitHub on their own, which UPDATE_CHECK=false rules out
         tasks.append(asyncio.create_task(updates.run_periodically()))
         tasks.append(asyncio.create_task(sources.run_periodically()))
