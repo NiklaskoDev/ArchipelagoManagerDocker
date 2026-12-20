@@ -17,10 +17,39 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
-    name: Lint and test
+  lint:
+    name: Lint
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install ruff
+        run: pip install ruff
+
+      - name: Lint
+        run: ruff check manager tests
+
+      - name: Check JavaScript syntax
+        run: |
+          for file in $(find manager/archipelago_manager/static/js -name '*.js'); do
+            node --check --input-type=module < "$file" || { echo "syntax error in $file"; exit 1; }
+          done
+
+  # The tests in six groups at once, each on a runner of its own: tests/split.py deals out the test files so the
+  # groups take about as long.
+  test:
+    name: Test (${{ matrix.group }}/6)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@v7
 
@@ -62,28 +91,23 @@ jobs:
           done
 
       - name: Install the manager's and the tests' requirements
-        run: pip install -r tests/requirements.txt ruff
-
-      - name: Lint
-        run: ruff check manager tests
-
-      - name: Check JavaScript syntax
-        run: |
-          for file in $(find manager/archipelago_manager/static/js -name '*.js'); do
-            node --check --input-type=module < "$file" || { echo "syntax error in $file"; exit 1; }
-          done
+        run: pip install -r tests/requirements.txt
 
       - name: Test
         env:
           AP_DIR: ${{ runner.temp }}/archipelago
           AP_PYTHON: ${{ runner.temp }}/venv-ap/bin/python
-        run: pytest --basetemp "$RUNNER_TEMP/pytest"
+          GROUP: ${{ matrix.group }}
+        run: |
+          files="$(python tests/split.py "$GROUP" 6)"
+          echo "$files"
+          pytest --basetemp "$RUNNER_TEMP/pytest" $files
 
       - name: Keep the server logs of a failed run
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: server-logs
+          name: server-logs-${{ matrix.group }}
           path: ${{ runner.temp }}/pytest/**/*.log
           if-no-files-found: ignore
 
@@ -91,7 +115,7 @@ jobs:
   # published by digest. The publish job puts them together under the tags.
   docker:
     name: Build image (${{ matrix.arch }})
-    needs: test
+    needs: [lint, test]
     strategy:
       fail-fast: false
       matrix:
@@ -175,6 +199,67 @@ jobs:
           docker inspect --format '{{json .State.Health.Status}}' smoke
           docker stop --time 30 smoke
           docker logs smoke | tail -20
+
+      # The browser walkthrough (tests/ui/flows.mjs) against the image, so the web UI is tried as it ships: minified,
+      # compressed and versioned. One platform is enough. It needs a manager with no users; a throwaway one first
+      # makes the files it uploads, from the image's own Archipelago.
+      - uses: actions/setup-python@v7
+        if: matrix.arch == 'amd64'
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            manager/requirements.txt
+            tests/requirements.txt
+
+      - name: Install the walkthrough's tools
+        if: matrix.arch == 'amd64'
+        run: |
+          pip install -r tests/requirements.txt
+          npm install --no-save --prefix "$RUNNER_TEMP/playwright" playwright@1.63.0
+          "$RUNNER_TEMP/playwright/node_modules/.bin/playwright" install --with-deps chromium
+
+      - name: Walk through the web UI
+        if: matrix.arch == 'amd64'
+        run: |
+          # a manager with no users on port 8080; no calls out (update check, game covers, push services)
+          serve() {
+            mkdir -p "$RUNNER_TEMP/$1"
+            docker run -d --name "$1" -p 8080:8080 -p 28281-28300:28281-28300 -e PORT_RANGE=28281-28300 \
+              -e SLEEP_MINUTE_SECONDS=2 -e UPDATE_CHECK=false -e PUSH_SERVICES=http://127.0.0.1 \
+              -e STEAMGRIDDB_API_URL=http://127.0.0.1:9/steamgriddb -e WIKIPEDIA_API_URL=http://127.0.0.1:9/w/api.php \
+              -v "$RUNNER_TEMP/$1:/config" archipelago-manager:smoke > /dev/null
+            for _ in $(seq 90); do
+              curl -fs http://127.0.0.1:8080/api/health | grep -q '"ready":true' && docker exec "$1" test -s /config/setup-code.txt && break
+              sleep 2
+            done
+            docker exec "$1" cat /config/setup-code.txt
+          }
+          mkdir -p "$RUNNER_TEMP/ap/worlds"
+          docker create --name ap-files archipelago-manager:smoke > /dev/null
+          docker cp ap-files:/opt/archipelago/worlds/checksfinder "$RUNNER_TEMP/ap/worlds/"
+          docker rm ap-files > /dev/null
+          code="$(serve prepare)"
+          if ! SETUP_CODE="$code" AP_DIR="$RUNNER_TEMP/ap" python tests/ui/fixtures.py http://127.0.0.1:8080 "$RUNNER_TEMP/fixtures"; then
+            docker logs prepare
+            exit 1
+          fi
+          docker rm -f prepare > /dev/null
+          code="$(serve walkthrough)"
+          if ! SETUP_CODE="$code" FIXTURES="$RUNNER_TEMP/fixtures" SHOTS="$RUNNER_TEMP/shots" \
+               NODE_PLAYWRIGHT_DIR="$RUNNER_TEMP/playwright/" node tests/ui/flows.mjs; then
+            docker logs walkthrough | tail -200
+            exit 1
+          fi
+          docker rm -f walkthrough > /dev/null
+
+      - name: Keep the screenshots of a failed walkthrough
+        if: failure() && matrix.arch == 'amd64'
+        uses: actions/upload-artifact@v7
+        with:
+          name: walkthrough-screenshots
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: ignore
 
       - name: Log in to the registry
         if: env.PUBLISH == 'true'

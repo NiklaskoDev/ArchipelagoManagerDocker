@@ -14,7 +14,10 @@ DATA_DIR=../data AP_DIR=$PWD/../Archipelago AP_PYTHON=$PWD/../ap-venv/bin/python
 
 - **Tests:** `AP_DIR=… AP_PYTHON=… pytest`. They start the real server and talk to it over HTTP and websockets,
   generate real multiworlds and connect real clients. Without `AP_DIR` the tests that need Archipelago are skipped.
-- **Browser walkthrough:** `tests/ui/flows.mjs` drives the UI with Playwright (see the file header).
+  CI runs them in six groups at once (`tests/split.py`, which balances the groups by how long each file took: add a
+  new file's time there once it is long).
+- **Browser walkthrough:** `tests/ui/flows.mjs` drives the UI with Playwright (see the file header);
+  `tests/ui/fixtures.py` makes the files it uploads. CI runs it against the built image.
 - **Image smoke test:** `SETUP_CODE=… python tests/smoke.py http://localhost:8080` against a fresh instance, with the
   setup code from its log. CI runs it against the built image before publishing.
 - The front end is plain ES modules in `manager/archipelago_manager/static/`, with no build step: what you edit is what

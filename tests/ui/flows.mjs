@@ -4,8 +4,10 @@
 //   BASE=http://127.0.0.1:8080 SETUP_CODE=$(cat $DATA_DIR/setup-code.txt) FIXTURES=/path/to/fixtures SHOTS=/tmp/shots \
 //     node tests/ui/flows.mjs
 //
-// FIXTURES must contain customchecks.apworld (with options of its own: build_apworld(..., with_options=True)) and a
-// pregenerated zip named pregenerated.zip (see tests/helpers.py for how the integration tests build them). Playwright is resolved from NODE_PATH or the global node_modules.
+// FIXTURES must contain customchecks.apworld (with options of its own) and pregenerated.zip: tests/ui/fixtures.py
+// makes both, with a throwaway manager. Playwright is loaded from NODE_PLAYWRIGHT_DIR (a folder whose node_modules
+// holds it) or the global node_modules, and launches its own Chromium unless CHROMIUM names another browser.
+// CI runs this against the freshly built image (.github/workflows/ci.yml).
 import { createRequire } from "module";
 import fs from "fs";
 
@@ -17,7 +19,7 @@ const SHOTS = process.env.SHOTS || "/tmp/ui-shots";
 fs.mkdirSync(SHOTS, { recursive: true });
 
 const browser = await chromium.launch({
-  executablePath: process.env.CHROMIUM || "/opt/pw-browsers/chromium-1194/chrome-linux/chrome", args: ["--no-sandbox"] });
+  executablePath: process.env.CHROMIUM || undefined, args: ["--no-sandbox"] });
 const problems = [];
 const pages = [];
 const clientErrors = [];
