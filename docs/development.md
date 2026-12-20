@@ -21,8 +21,11 @@ DATA_DIR=../data AP_DIR=$PWD/../Archipelago AP_PYTHON=$PWD/../ap-venv/bin/python
   the browser runs. Texts come from `t()` and `plural()` (`i18n.js`), which give a `Text`: a string that remembers how it
   was made, so that a change of language can rewrite it where it stands. Put it on the page with `h()`, `append()`,
   `setText()` or `setAttribute()`, not with `el.textContent = …`, and make a sentence of several texts with
-  `live(() => …)`, not by joining them into a plain string. The image takes the comments and spaces out of the scripts and styles and puts a gzip copy next
-  to each text file (`docker/build-assets.mjs`, with esbuild); the server sends that copy to browsers that take it.
+  `live(() => …)`, not by joining them into a plain string. The image takes the comments and spaces out of the scripts and styles and puts a gzip and a
+  brotli copy next to each text file (`docker/build-assets.mjs`, with esbuild); the server sends the best copy a browser
+  takes. Each page also lists the scripts its modules import (`<link rel="modulepreload">`, worked out by `main.py`
+  from the `import` lines), so keep imports static and at the top level where they are always needed, and use
+  `import()` for what is loaded later.
   To try that locally: `npm install esbuild && node docker/build-assets.mjs <copy of the static folder>`.
 - `ap_helper.py` runs inside Archipelago's own Python environment: it lists worlds, decodes multidata and saves,
   renders templates and describes each game's options for the options form, so the manager never imports Archipelago's

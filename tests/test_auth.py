@@ -201,8 +201,11 @@ def test_security_headers_and_static_ui(plain_server):
     assert c.get(f"/v/{build}/..%2f..%2fmain.py").status_code in (400, 404)
     watch = c.get("/watch.html")
     assert watch.headers["cache-control"] == "no-store" and f'src="/v/{build}/js/watch.js"' in watch.text
-    assert re.findall(r'(?:src|href)="(/v/[^"]+)"', watch.text) == [f"/v/{build}/style.css", f"/v/{build}/js/theme.js",
-                                                                      f"/v/{build}/js/watch.js"]
+    assert re.findall(r'(?:src|href)="(/v/[^"]+)"', watch.text) == [f"/v/{build}/style.css", f"/v/{build}/js/theme.js"] + [
+        f"/v/{build}/js/{name}.js" for name in ("api", "components", "feed", "i18n", "live", "progresschart", "util")] + [
+        f"/v/{build}/js/watch.js"]  # what watch.js imports, preloaded (page_html)
+    assert re.findall(r'<link rel="modulepreload" href="/v/[^"]+/js/(\w+)\.js">', r.text) == [
+        "api", "components", "i18n", "live", "notifications", "people", "util"]
     assert c.get("/api/auth/status").headers["x-ui-build"] == build
 
 

@@ -2,10 +2,13 @@
 from __future__ import annotations
 
 import asyncio
+import functools
+import gzip
 import hashlib
 import logging
 import mimetypes
 import os
+import posixpath
 import re
 import stat
 import time
@@ -15,7 +18,7 @@ from pathlib import Path
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
-from starlette.datastructures import Headers
+from starlette.datastructures import Headers, MutableHeaders
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.staticfiles import NotModifiedResponse
 
@@ -290,6 +293,58 @@ async def around_requests(request: Request, call_next):
 app.add_middleware(BodyLimit)
 
 
+class CompressJSON:
+    """Sends the API's larger JSON answers gzipped to clients that take it: lists of games, a game with its slots and
+    history, a game's options form (item and location names make a big game's half a megabyte, a tenth of that as gzip).
+    Only JSON: downloads and the web UI's files (with copies of their own, WebUIFiles) pass as they are. A JSON answer
+    comes in parts (around_requests passes each on that way) and is collected before it is compressed."""
+
+    MINIMUM = 1024  # bytes: a smaller answer saves less than compressing it costs
+    IN_THREAD = 128 * 1024  # bytes: a larger one is compressed in a thread, so other requests do not wait for it
+
+    def __init__(self, app) -> None:
+        self.app = app
+
+    async def __call__(self, scope, receive, send) -> None:
+        if scope["type"] != "http" or not accepts(Headers(scope=scope).get("accept-encoding", ""), "gzip"):
+            await self.app(scope, receive, send)
+            return
+        start = None  # a JSON answer's beginning, held back until its body shows whether compressing it is worth it
+        parts: list[bytes] = []
+
+        async def send_compressed(message) -> None:
+            nonlocal start
+            if message["type"] == "http.response.start":
+                headers = Headers(raw=message["headers"])
+                media_type = headers.get("content-type", "").partition(";")[0].strip().lower()
+                if media_type == "application/json" and "content-encoding" not in headers:
+                    start = message
+                    return
+            elif message["type"] == "http.response.body" and start is not None:
+                parts.append(message.get("body", b""))
+                if message.get("more_body", False):
+                    return
+                body = b"".join(parts)
+                if len(body) >= self.MINIMUM:
+                    if len(body) >= self.IN_THREAD:
+                        body = await asyncio.to_thread(gzip.compress, body, 6, mtime=0)
+                    else:
+                        body = gzip.compress(body, 6, mtime=0)
+                    headers = MutableHeaders(scope=start)
+                    headers["Content-Encoding"] = "gzip"
+                    headers["Content-Length"] = str(len(body))
+                    headers.add_vary_header("Accept-Encoding")
+                message = {"type": "http.response.body", "body": body}
+                await send(start)
+                start = None
+            await send(message)
+
+        await self.app(scope, receive, send_compressed)
+
+
+app.add_middleware(CompressJSON)
+
+
 @app.exception_handler(apbridge.APBridgeError)
 async def bridge_error(_request: Request, exc: apbridge.APBridgeError):
     return JSONResponse(status_code=503, content={"detail": str(exc)})
@@ -306,9 +361,9 @@ for module in (auth, configs, apworlds, source_routes, games, jobs, signup_route
                preset_routes, friends, push_routes, profile_routes, cover_routes):
     app.include_router(module.router)
 
-def accepts_gzip(accept_encoding: str) -> bool:
-    """Whether an Accept-Encoding header takes gzip: by name or by "*", and not with q=0 ("gzip;q=0" turns it down even
-    next to "*")."""
+def accepts(accept_encoding: str, coding: str) -> bool:
+    """Whether an Accept-Encoding header takes a coding (gzip, br): by name or by "*", and not with q=0 ("gzip;q=0"
+    turns it down even next to "*")."""
     weights = {}
     for part in accept_encoding.lower().split(","):
         name, *params = (piece.strip() for piece in part.split(";"))
@@ -316,7 +371,7 @@ def accepts_gzip(accept_encoding: str) -> bool:
             weights[name] = float(next((p[2:] for p in params if p.startswith("q=")), "1"))
         except ValueError:
             weights[name] = 0.0
-    return weights.get("gzip", weights.get("*", 0.0)) > 0
+    return weights.get(coding, weights.get("*", 0.0)) > 0
 
 
 # The web UI's build: a name for its files as they are, worked out again at most every few seconds
@@ -349,14 +404,50 @@ def ui_build() -> str:
 _PAGE_ASSET = re.compile(r'\b(src|href)="(?![a-z][a-z0-9+.-]*:|/|#)([^"?#]+\.(?:js|css))"')
 
 
+# A page's modules (<script type="module" src="js/app.js">), and what a module imports before it runs: import … from
+# "./x.js", import "./x.js", export … from "./x.js" (not import("./x.js"), which loads a part of the app when it is needed)
+_MODULE_SCRIPT = re.compile(r'<script\b(?=[^>]*\btype="module")[^>]*\bsrc="(?!/)([^"?#:]+\.js)"')
+_STATIC_IMPORT = re.compile(r'(?<![\w$.])(?:import|export)\s*(?:[\w$*{}\s,]*?\bfrom\s*)?["\'](\.\.?/[^"\'?#]+\.js)["\']')
+
+
+@functools.lru_cache(maxsize=16)
+def module_imports(build: str, entry: str) -> tuple[str, ...]:
+    """All the scripts the module entry (a path in STATIC_DIR) imports, directly or through others, in no set order.
+    By build: another one may import other files."""
+    found: dict[str, None] = {}
+    todo = [entry]
+    while todo:
+        name = todo.pop()
+        try:
+            text = (STATIC_DIR / name).read_text(encoding="utf-8")
+        except (OSError, ValueError):
+            continue
+        for spec in _STATIC_IMPORT.findall(text):
+            path = posixpath.normpath(posixpath.join(posixpath.dirname(name), spec))
+            if path != entry and path not in found and not path.startswith("../"):
+                found[path] = None
+                todo.append(path)
+    return tuple(found)
+
+
 def page_html(text: str, build: str) -> str:
-    """A page of the web UI as browsers get it: its scripts and styles from /v/<build>/ (ui_build)."""
-    return _PAGE_ASSET.sub(lambda m: f'{m[1]}="/v/{build}/{m[2]}"', text)
+    """A page of the web UI as browsers get it: its scripts and styles from /v/<build>/ (ui_build), and a modulepreload
+    for each script its modules import. A browser otherwise finds them one level of imports at a time, a round trip
+    each: app.js imports i18n.js, which imports …; with the list it asks for all of them at once."""
+    preload = "".join(f'<link rel="modulepreload" href="/v/{build}/{path}">\n'
+                      for entry in _MODULE_SCRIPT.findall(text) for path in sorted(module_imports(build, entry)))
+    text = _PAGE_ASSET.sub(lambda m: f'{m[1]}="/v/{build}/{m[2]}"', text)
+    return text.replace("</head>", preload + "</head>", 1) if preload else text
+
+
+# The compressed copies the image has next to each of the web UI's text files (docker/build-assets.mjs), best first:
+# brotli is a sixth smaller than gzip, but browsers take it over HTTPS only
+COMPRESSED_COPIES = (("br", ".br"), ("gzip", ".gz"))
 
 
 class WebUIFiles(StaticFiles):
-    """The web UI's files. The image has a gzip copy next to each text file (docker/build-assets.mjs, which also takes
-    the comments and spaces out of the scripts and styles); a browser that takes gzip gets that copy instead.
+    """The web UI's files. The image has compressed copies next to each text file (docker/build-assets.mjs, which also
+    takes the comments and spaces out of the scripts and styles); a browser gets the best one it takes instead.
 
     The pages (index.html, watch.html) name the build of the files they load (page_html), so a browser never keeps
     one: what it gets is always the current page, which brings the current scripts and styles."""
@@ -368,20 +459,29 @@ class WebUIFiles(StaticFiles):
             text = page_html(Path(full_path).read_text(encoding="utf-8"), ui_build())
             return HTMLResponse(text, status_code=status_code, headers={"Cache-Control": "no-store"})
         request_headers = Headers(scope=scope)
-        compressed = f"{full_path}.gz"
-        try:
-            compressed_stat = os.stat(compressed)
-        except OSError:
-            compressed_stat = None
-        if compressed_stat is None or not stat.S_ISREG(compressed_stat.st_mode):
+        accept_encoding = request_headers.get("accept-encoding", "")
+        response = None
+        copies = False
+        for coding, suffix in COMPRESSED_COPIES:
+            try:
+                copy_stat = os.stat(f"{full_path}{suffix}")
+            except OSError:
+                continue
+            if not stat.S_ISREG(copy_stat.st_mode):
+                continue
+            copies = True
+            if accepts(accept_encoding, coding):
+                response = FileResponse(f"{full_path}{suffix}", status_code=status_code, stat_result=copy_stat,
+                                        media_type=mimetypes.guess_type(str(full_path))[0] or "text/plain",
+                                        headers={"Content-Encoding": coding})
+                # the copies have the file's time, and two of the same size would otherwise have the same ETag
+                response.headers["ETag"] = response.headers["etag"][:-1] + f'-{coding}"'
+                break
+        if not copies:
             return super().file_response(full_path, stat_result, scope, status_code)
-        if accepts_gzip(request_headers.get("accept-encoding", "")):
-            response = FileResponse(compressed, status_code=status_code, stat_result=compressed_stat,
-                                    media_type=mimetypes.guess_type(str(full_path))[0] or "text/plain",
-                                    headers={"Content-Encoding": "gzip"})
-        else:
+        if response is None:
             response = FileResponse(full_path, status_code=status_code, stat_result=stat_result)
-        response.headers["Vary"] = "Accept-Encoding"  # the two answers differ by it, for caches in between
+        response.headers["Vary"] = "Accept-Encoding"  # the answers differ by it, for caches in between
         if self.is_not_modified(response.headers, request_headers):
             return NotModifiedResponse(response.headers)
         return response
