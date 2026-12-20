@@ -415,6 +415,7 @@ await nav(user, "#/games");
 await user.locator("table a[href^='archipelago://']").first().waitFor();
 log("the dashboard and the list of games link to Archipelago too");
 await nav(user, claimGameUrl.slice(BASE.length + 1));
+await gameTab(user, "Tracker");
 await expectText(user, "Your tracker");
 // what the page asks the server by itself is out in the open, and can be paused
 await user.locator(".live .live-text").filter({ hasText: /Updated/ }).waitFor();

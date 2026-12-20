@@ -388,3 +388,10 @@ export function action(fn) {
     }
   };
 }
+
+// The same for what is not a button (a checkbox, a select, a section that opens): nothing to disable, errors as a toast
+export function tryAction(fn) {
+  return async (event) => {
+    try { await fn(event); } catch (err) { toast(err.message, "error"); }
+  };
+}

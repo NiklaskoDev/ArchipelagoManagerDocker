@@ -23,6 +23,7 @@ from ..core import audit, db, settings as app_settings
 from .. import notify
 from ..core.config import CONFIG
 from ..core.security import admin_user, current_user, is_admin
+from .uploads import save_upload
 
 router = APIRouter(prefix="/api")
 log = logging.getLogger(__name__)
@@ -319,14 +320,8 @@ async def upload_apworld(request: Request, file: UploadFile = File(...), user: s
             raise HTTPException(409, f"You already have {MAX_PENDING_PER_USER} games waiting for approval. "
                                      "Wait for an administrator, or withdraw one.")
     tmp = CONFIG.tmp_dir / f"upload-{db.now():.6f}-{user['id']}.apworld"
-    size = 0
     try:
-        with open(tmp, "wb") as out:
-            while chunk := await file.read(1 << 20):
-                size += len(chunk)
-                if size > CONFIG.max_upload_bytes:
-                    raise HTTPException(413, "File is too large")
-                out.write(chunk)
+        await save_upload(file, tmp)
         try:
             entry = await add_to_library(tmp, filename, uploaded_by=user["id"], install=is_admin(user))
         except InvalidAPWorld as e:

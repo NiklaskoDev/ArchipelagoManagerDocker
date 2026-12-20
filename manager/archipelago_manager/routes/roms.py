@@ -20,6 +20,7 @@ from ..archipelago import apbridge
 from ..core import audit, db
 from ..core.config import CONFIG
 from ..core.security import admin_user
+from .uploads import save_upload
 
 router = APIRouter(prefix="/api")
 log = logging.getLogger(__name__)
@@ -59,14 +60,8 @@ async def upload_rom(request: Request, game: str = Form(...), setting: str = For
     audit.note(request, game=game)
     target = _writable(rom)
     tmp = CONFIG.tmp_dir / f"rom-{db.now():.6f}-{user['id']}.bin"
-    size = 0
     try:
-        with open(tmp, "wb") as out:
-            while chunk := await file.read(1 << 20):
-                size += len(chunk)
-                if size > CONFIG.max_upload_bytes:
-                    raise HTTPException(413, "File is too large")
-                out.write(chunk)
+        size = await save_upload(file, tmp)
         if not size:
             raise HTTPException(400, "The file is empty")
         if rom["checked"]:

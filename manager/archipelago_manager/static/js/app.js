@@ -746,7 +746,7 @@ async function renderLinkPage({ kind, token }) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-export async function boot() {
+async function boot() {
   // whatever the last page started stops: after signing out, its updates would go on behind the sign-in page
   runCleanups();
   navToken++;

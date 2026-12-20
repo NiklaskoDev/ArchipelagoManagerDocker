@@ -82,14 +82,6 @@ def _private_key() -> ec.EllipticCurvePrivateKey:
         return _key
 
 
-def forget_key() -> None:
-    """After a restored backup may have brought another key along."""
-    global _key
-    with _key_lock:
-        _key = None
-        _tokens.clear()
-
-
 def public_key() -> str:
     """The server's public key as browsers take it (applicationServerKey)."""
     return b64encode(_private_key().public_key().public_bytes(serialization.Encoding.X962,
@@ -318,10 +310,6 @@ def stop() -> None:
             pending.timer.cancel()
     _UNSEEN.clear()
     _PLAYING.clear()
-
-
-def queued() -> int:
-    return (STATE.queue.qsize() if STATE.queue else 0) + STATE.sending
 
 
 def _clip(text: str, limit: int) -> str:

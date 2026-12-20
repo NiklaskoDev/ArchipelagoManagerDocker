@@ -1,7 +1,7 @@
-import { h, clear, icon, toast, action, confirmDialog, openModal, fmtBytes, fmtAgo, fmtDate, fmtUntil, fmtSpan, shortName,
+import { h, clear, icon, toast, action, tryAction, confirmDialog, openModal, fmtBytes, fmtAgo, fmtDate, fmtUntil, fmtSpan, shortName,
          toLocalInput, fromLocalInput, withNodes, setText, copyText } from "../util.js";
-import { api, get, post, patch, del, isAdmin, canGenerate, state } from "../api.js";
-import { stateBadge, badge, chips, progressBar, progressLabelChars, copyField, copyButton, controlButtons, banner, field, checkbox, select,
+import { api, get, post, patch, del, isAdmin, canGenerate } from "../api.js";
+import { stateBadge, badge, chips, progressBar, progressLabelChars, copyField, controlButtons, banner, field, checkbox, select,
          missingGamesPanel, isActive, serverOptionsForm, deliveryStatus, canLaunch, launchButton, watchUrl, dropdown, empty } from "../components.js";
 import { t, tServer, plural, lang, live } from "../i18n.js";
 import { textClientSection } from "../textclient.js";
@@ -1182,7 +1182,7 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
         return;
       }
       const activityBox = checkbox(t("Also show what happens: items, hints, joins and goals"), link.activity, t("Never the chat. Hints show where items are, which is a spoiler for viewers who play along."));
-      activityBox.input.onchange = action2(async () => {
+      activityBox.input.onchange = tryAction(async () => {
         game = await patch(`/api/games/${id}`, { spectate_activity: activityBox.input.checked });
         draw();
       });
@@ -1235,9 +1235,9 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
           h("thead", {}, h("tr", {}, [t("File"), t("Type"), t("Assigned to"), t("Players can see"), "", ""].map((text) => h("th", {}, text)))),
           h("tbody", {}, files.map((f) => {
             const sel = select(slotChoices, f.slot ?? "");
-            sel.onchange = action2(async () => { game = await patch(`/api/games/${id}/files/${f.id}`, { slot: sel.value === "" ? null : Number(sel.value) }); drawLive(); redrawFiles(); });
+            sel.onchange = tryAction(async () => { game = await patch(`/api/games/${id}/files/${f.id}`, { slot: sel.value === "" ? null : Number(sel.value) }); drawLive(); redrawFiles(); });
             const pubBox = h("input", { type: "checkbox", checked: f.public, "aria-label": t("Visible to everyone"),
-              onchange: action2(async () => { game = await patch(`/api/games/${id}/files/${f.id}`, { public: pubBox.checked }); drawLive(); redrawFiles(); }) });
+              onchange: tryAction(async () => { game = await patch(`/api/games/${id}/files/${f.id}`, { public: pubBox.checked }); drawLive(); redrawFiles(); }) });
             return h("tr", {},
               h("td", {}, h("span", { class: "mono" }, f.filename), h("div", { class: "muted small" }, fmtBytes(f.size))),
               h("td", {}, badge(FILE_KINDS()[f.kind] || f.kind, kindBadge[f.kind])), h("td", {}, sel),
@@ -1434,11 +1434,4 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
   showTab(asked === "console" ? "manage" : panes[asked] ? asked : "play", true);
   every(4000, refresh, cleanup);
   if (wakes()) wake().catch((err) => toast(err.message, "error"));
-}
-
-// change handlers on plain elements still need error toasts
-function action2(fn) {
-  return async (event) => {
-    try { await fn(event); } catch (err) { toast(err.message, "error"); }
-  };
 }

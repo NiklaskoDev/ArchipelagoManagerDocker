@@ -1,4 +1,4 @@
-import { h, clear, icon, toast, action, confirmDialog, fmtBytes, fmtDate, setText } from "../util.js";
+import { h, clear, icon, toast, action, tryAction, confirmDialog, fmtBytes, fmtDate, setText } from "../util.js";
 import { get, patch, put, post, del, refreshStatus, upload } from "../api.js";
 import { pageHeader, field, checkbox, banner, adminTabs, serverOptionsForm, updateBanner, updateStatus, copyField, select, romsCard, deliveryStatus, tlsBanner } from "../components.js";
 import { t, tServer, plural, LANGUAGES } from "../i18n.js";
@@ -55,7 +55,7 @@ export default async function render({ root, cleanup }) {
         await put("/api/host-yaml", { content: hostArea.value });
         toast(t("host.yaml saved. Running servers keep their old settings until restarted."), "success");
       }) }, t("Save host.yaml")))));
-  hostDetails.addEventListener("toggle", action2(async () => {
+  hostDetails.addEventListener("toggle", tryAction(async () => {
     if (!hostDetails.open || hostLoaded) return;
     const r = await get("/api/host-yaml");
     hostArea.value = r.content;
@@ -143,7 +143,7 @@ function versionsCard(cleanup) {
     const pre = h("pre", { class: "console", style: { maxHeight: "260px", margin: 0 } }, logs[version] ?? t("Loading…"));
     const details = h("details", {}, h("summary", { class: "muted small" }, t("Log")), pre);
     if (version in logs) details.open = true;
-    details.addEventListener("toggle", action2(async () => {
+    details.addEventListener("toggle", tryAction(async () => {
       if (!details.open) { delete logs[version]; return; }
       logs[version] = await get(`/api/ap-versions/${version}/log`);
       pre.textContent = logs[version];
@@ -467,8 +467,4 @@ function coversCard(settings) {
     drawKeyHint(values.steamgriddb_key_set);
   };
   return { node, read, saved };
-}
-
-function action2(fn) {
-  return async (e) => { try { await fn(e); } catch (err) { toast(err.message, "error"); } };
 }
