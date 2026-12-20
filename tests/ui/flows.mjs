@@ -313,6 +313,15 @@ log("the game's own Discord channel can be tested from its settings");
   await admin.getByText("The server opens at").waitFor({ state: "detached" });
   log("the planned start can be taken back");
 }
+{
+  // a rename made elsewhere (another tab, another admin, the API) reaches the open page with its next poll (every 4 s)
+  const gameId = gameUrl.match(/#\/games\/(\d+)$/)[1];
+  const renamed = await admin.request.patch(`${BASE}/api/games/${gameId}`, {
+    headers: { "X-Requested-With": "archipelago-manager" }, data: { name: "UI run (renamed elsewhere)" } });
+  if (!renamed.ok()) problems.push(`renaming the game through the API: HTTP ${renamed.status()}`);
+  await admin.locator(".page-head h1", { hasText: "UI run (renamed elsewhere)" }).waitFor({ timeout: 8000 });
+  log("a rename made elsewhere shows in the open game page's header");
+}
 await admin.locator("details", { hasText: "Console" }).first().locator("summary").click();
 await admin.locator(".console").getByText("starting server").first().waitFor({ timeout: 10000 });
 await admin.fill("input[placeholder^='Server command']", "/help");

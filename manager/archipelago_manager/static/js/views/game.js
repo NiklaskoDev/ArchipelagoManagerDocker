@@ -569,7 +569,8 @@ export default async function render({ root, params, cleanup, isCurrent, query, 
     return JSON.stringify([game.state, game.error, game.slots, game.progress, game.password, game.address, game.tls, game.missing_games, game.my_slots,
       game.finished_at, game.start, game.sleep_minutes, game.offered_slots, game.return_blocked,
       game.connected,  // Stop and Restart wait until nobody is connected
-      game.spectate_token, game.players_can_release]);
+      game.spectate_token, game.players_can_release,
+      game.name, game.ap_version, game.ap_version_missing]);  // the header: a rename or version change made elsewhere
   }
   function drawLive() {
     drawnSignature = signature();
