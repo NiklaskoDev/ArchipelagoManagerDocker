@@ -711,13 +711,13 @@ def test_the_web_ui_is_sent_compressed_to_browsers_that_take_it(tmp_path):
 
 
 def test_larger_json_answers_are_sent_gzipped(tmp_path):
-    """The API's larger JSON answers go out gzipped to clients that take it (main.CompressJSON), also when they come
+    """The API's larger JSON answers go out gzipped to clients that take it (main.JSONAnswers), also when they come
     in parts, as main.around_requests passes them on; other answers and small ones as they are."""
     import gzip
     from fastapi import FastAPI
     from fastapi.responses import PlainTextResponse, StreamingResponse
     from fastapi.testclient import TestClient
-    from archipelago_manager.main import CompressJSON
+    from archipelago_manager.main import JSONAnswers
 
     big = {"items": [f"Item number {n}" for n in range(500)]}
     app = FastAPI()
@@ -731,7 +731,7 @@ def test_larger_json_answers_are_sent_gzipped(tmp_path):
     async def passing_on(request, call_next):
         return await call_next(request)
 
-    app.add_middleware(CompressJSON)
+    app.add_middleware(JSONAnswers)
     client = TestClient(app)
 
     raw = client.get("/big", headers={"Accept-Encoding": "gzip"})
@@ -746,6 +746,57 @@ def test_larger_json_answers_are_sent_gzipped(tmp_path):
         r = client.get(path, headers={"Accept-Encoding": "gzip"})
         assert r.status_code == 200 and "content-encoding" not in r.headers, path
     assert client.get("/big").json() == big
+
+
+def test_an_api_answer_that_did_not_change_is_not_sent_again():
+    """Answers to the API's GETs carry an ETag; a client that sends it back gets 304 Not Modified, without the answer,
+    as long as the answer is the same (main.JSONAnswers). Not for other requests or failed ones."""
+    from fastapi import FastAPI, HTTPException
+    from fastapi.responses import JSONResponse, PlainTextResponse
+    from fastapi.testclient import TestClient
+    from archipelago_manager.main import JSONAnswers
+
+    news = {"items": [f"Item number {n}" for n in range(500)]}
+    app = FastAPI()
+    app.get("/api/news")(lambda: news)
+    app.post("/api/news")(lambda: news)
+    app.get("/api/text")(lambda: PlainTextResponse("x"))
+    app.get("/api/tagged")(lambda: JSONResponse({"a": 1}, headers={"ETag": '"own"'}))
+    app.get("/news")(lambda: news)
+
+    @app.get("/api/missing")
+    def missing():
+        raise HTTPException(404, "no such thing")
+
+    @app.middleware("http")  # like main.around_requests: headers of its own, and the answer passed on in parts
+    async def passing_on(request, call_next):
+        response = await call_next(request)
+        response.headers["X-UI-Build"] = "b1"
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    app.add_middleware(JSONAnswers)
+    client = TestClient(app)
+
+    first = client.get("/api/news", headers={"Accept-Encoding": "gzip"})
+    etag = first.headers["etag"]
+    assert first.status_code == 200 and etag.startswith('W/"') and first.json() == news
+    assert client.get("/api/news", headers={"Accept-Encoding": "identity"}).headers["etag"] == etag  # either way
+    same = client.get("/api/news", headers={"If-None-Match": etag, "Accept-Encoding": "gzip"})
+    assert same.status_code == 304 and same.content == b"" and same.headers["etag"] == etag
+    assert same.headers["x-ui-build"] == "b1" and same.headers["cache-control"] == "no-store"
+    assert "content-type" not in same.headers and "content-encoding" not in same.headers
+    # also among others, and as a strong tag
+    assert client.get("/api/news", headers={"If-None-Match": f'"x", {etag.removeprefix("W/")}'}).status_code == 304
+
+    news["items"].append("one more")
+    changed = client.get("/api/news", headers={"If-None-Match": etag})
+    assert changed.status_code == 200 and changed.json() == news and changed.headers["etag"] != etag
+
+    for method, path in (("POST", "/api/news"), ("GET", "/api/missing"), ("GET", "/api/text"), ("GET", "/news")):
+        r = client.request(method, path)
+        assert "etag" not in r.headers, path
+    assert client.get("/api/tagged").headers["etag"] == '"own"'
 
 
 def test_worlds_that_did_not_load_whichever_way_archipelago_lists_them():

@@ -55,6 +55,21 @@ function describe(data, fallback) {
   return fallback;
 }
 
+// The last answer to each GET, with its ETag (main.JSONAnswers). Asked again, as the pages that update themselves are
+// every few seconds (live.js), the server answers 304 Not Modified when nothing changed, and the answer comes from here
+// instead of being sent again. Kept as text, so that what a page does with its copy cannot change the next one; and
+// forgotten when someone signs in or out.
+const answers = new Map();
+const KEEP_ANSWERS = 40;  // the least recently used go first
+const KEEP_AT_MOST = 2_000_000;  // characters: a larger answer is not kept
+
+function remember(path, answer) {
+  answers.delete(path);
+  if (!answer.etag || answer.text.length > KEEP_AT_MOST) return;
+  answers.set(path, answer);
+  if (answers.size > KEEP_ANSWERS) answers.delete(answers.keys().next().value);
+}
+
 export async function api(method, path, body, { raw = false } = {}) {
   const headers = { "X-Requested-With": "archipelago-manager" };
   const init = { method, headers, credentials: "same-origin" };
@@ -64,6 +79,10 @@ export async function api(method, path, body, { raw = false } = {}) {
     headers["Content-Type"] = "application/json";
     init.body = JSON.stringify(body);
   }
+  const reusable = method === "GET" && !raw;
+  const known = reusable ? answers.get(path) : undefined;
+  if (known) headers["If-None-Match"] = known.etag;
+  if (method !== "GET" && path.startsWith("/api/auth/")) answers.clear();  // someone signing in or out, for example
   let response;
   try {
     response = await fetch(path, init);
@@ -71,10 +90,20 @@ export async function api(method, path, body, { raw = false } = {}) {
     throw new ApiError(t("Cannot reach the server. Check your connection."), 0);
   }
   noteBuild(response);
+  if (response.status === 304 && known) {
+    remember(path, known);
+    return JSON.parse(known.text);
+  }
   if (raw && response.ok) return response;
   const type = response.headers.get("content-type") || "";
-  const data = type.includes("json") ? await response.json().catch(() => null) : await response.text();
+  let data = await response.text().catch(() => "");
+  if (type.includes("json")) {
+    const text = data;
+    try { data = JSON.parse(text); } catch { data = null; }
+    if (reusable && response.ok) remember(path, { etag: response.headers.get("ETag"), text });
+  }
   if (!response.ok) {
+    if (response.status === 401) answers.clear();
     if (response.status === 401 && state.user) onUnauthorized();
     throw new ApiError(describe(data, t("Request failed ({status})", { status: response.status })), response.status, data);
   }

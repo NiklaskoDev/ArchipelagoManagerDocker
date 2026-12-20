@@ -30,6 +30,9 @@ DATA_DIR=../data AP_DIR=$PWD/../Archipelago AP_PYTHON=$PWD/../ap-venv/bin/python
   from the `import` lines), so keep imports static and at the top level where they are always needed, and use
   `import()` for what is loaded later.
   To try that locally: `npm install esbuild && node docker/build-assets.mjs <copy of the static folder>`.
+- Answers to the API's GETs carry an ETag, and `api.js` keeps the last answer to each: asked again (the pages that
+  update themselves ask every few seconds, `live.js`), the server says 304 Not Modified when nothing changed, and the
+  page gets the kept copy. So a page always gets a fresh object to work with, never the one it had before.
 - `ap_helper.py` runs inside Archipelago's own Python environment: it lists worlds, decodes multidata and saves,
   renders templates and describes each game's options for the options form, so the manager never imports Archipelago's
   code itself. `ap_server.py` starts a game's `MultiServer.py` there, with the passwords it reads from the server's

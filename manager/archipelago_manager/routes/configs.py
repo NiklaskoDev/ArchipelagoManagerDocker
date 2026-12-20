@@ -303,7 +303,7 @@ async def get_options_form(game: str = Query(max_length=200),
         path = await _form_schema_path(game)
     except yamlform.NoFormError as e:
         raise HTTPException(404, str(e)) from None
-    # half a megabyte for a big game, which goes out gzipped (main.py CompressJSON)
+    # half a megabyte for a big game, which goes out gzipped (main.py JSONAnswers)
     return Response(await asyncio.to_thread(path.read_bytes), media_type="application/json")
 
 
