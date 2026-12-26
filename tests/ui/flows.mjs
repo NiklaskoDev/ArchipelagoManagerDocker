@@ -219,6 +219,15 @@ await admin.locator(".config-group > summary", { hasText: "Custom Checks" }).cli
 await admin.locator("tbody tr", { hasText: "custom.yaml" }).click();
 await expectText(admin, "2 selected");
 log("the configs to generate from are grouped by game");
+// next to the button, what is generated, by game; one can be taken out there (and is unticked above)
+const picked = await admin.locator(".picked li").allInnerTexts();
+if (picked.length !== 2 || !picked[0].includes("ChecksFinder") || !picked[1].includes("Custom Checks")) problems.push(`selected YAMLs next to Generate: ${picked}`);
+await admin.locator(".picked li", { hasText: "custom.yaml" }).getByRole("button", { name: "Remove custom.yaml" }).click();
+await expectText(admin, "1 selected");
+if (await admin.locator("tbody tr", { hasText: "custom.yaml" }).locator("input").isChecked()) problems.push("a YAML taken out next to Generate is still ticked");
+await admin.locator("tbody tr", { hasText: "custom.yaml" }).click();
+await expectText(admin, "2 selected");
+log("the selected YAMLs are listed next to the Generate button");
 await admin.fill("input[placeholder^='Optional']", "UI run");
 await shot(admin, "generate");
 await admin.getByRole("button", { name: "Generate" }).click();
