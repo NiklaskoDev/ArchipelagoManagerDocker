@@ -3,6 +3,7 @@ machine."""
 import json
 import struct
 import threading
+import time
 import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, unquote_plus, urlsplit
@@ -34,6 +35,9 @@ class FakeCovers:
         self.pages: dict[str, str | None] = {}
         self.images: dict[str, bytes] = {}
         self.requests: list[str] = []
+        self.agents: set[str] = set()  # the User-Agent of every request
+        self.too_many = 0  # Wikipedia's next searches answered with "Too many requests", Retry-After this:
+        self.retry_after = "2"
         fake = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -48,6 +52,7 @@ class FakeCovers:
                 url = urlsplit(self.path)
                 parts = [unquote(p) for p in url.path.strip("/").split("/")]
                 fake.requests.append(self.path)
+                fake.agents.add(self.headers.get("User-Agent", ""))
                 if parts[0] == "img" and len(parts) == 2 and parts[1] in fake.images:
                     return self.answer(200, fake.images[parts[1]], "image/png")
                 if parts[0] == "steamgriddb":
@@ -66,6 +71,13 @@ class FakeCovers:
                                  "height": 900} for k, p in enumerate(fake.games[name])]
                         return self.answer(200, json.dumps({"success": True, "data": data}).encode())
                 if parts == ["w", "api.php"]:
+                    if fake.too_many:
+                        fake.too_many -= 1
+                        self.send_response(429, "Too many requests (f061ab2)")
+                        self.send_header("Retry-After", fake.retry_after)
+                        self.send_header("Content-Length", "0")
+                        self.end_headers()
+                        return
                     query = parse_qs(url.query)
                     term = normalized(query["gsrsearch"][0].removesuffix(" video game"))
                     found = [t for t in fake.pages if term in normalized(t)]
@@ -94,18 +106,35 @@ class FakeCovers:
         self.server.server_close()
 
 
-@pytest.fixture(scope="module")
-def covers_server(tmp_path_factory):
+def started(folder):
+    """A manager that looks covers up on a fake, with an administrator and a player."""
     fake = FakeCovers()
-    server = Server(tmp_path_factory.mktemp("covers") / "data", ap=False, extra_env={
+    server = Server(folder, ap=False, extra_env={
         "STEAMGRIDDB_API_URL": f"{fake.url}/steamgriddb", "WIKIPEDIA_API_URL": f"{fake.url}/w/api.php"})
     server.start()
+    server.client().post("/api/auth/setup", json={"username": "admin", "password": "adminpass1",
+                                                  "code": server.setup_code()})
+    admin = server.client("admin", "adminpass1")
+    assert admin.post("/api/users", json={"username": "pat", "password": "password123", "role": "user"}).status_code == 200
+    return fake, server, admin, server.client("pat", "password123")
+
+
+@pytest.fixture(scope="module")
+def covers_server(tmp_path_factory):
+    fake, server, admin, pat = started(tmp_path_factory.mktemp("covers") / "data")
     try:
-        server.client().post("/api/auth/setup", json={"username": "admin", "password": "adminpass1",
-                                                      "code": server.setup_code()})
-        admin = server.client("admin", "adminpass1")
-        assert admin.post("/api/users", json={"username": "pat", "password": "password123", "role": "user"}).status_code == 200
-        yield fake, admin, server.client("pat", "password123")
+        yield fake, admin, pat
+    finally:
+        server.stop()
+        fake.close()
+
+
+@pytest.fixture
+def fresh_covers(tmp_path):
+    """Its own manager, whose sources were not asked yet: how often they are asked starts afresh."""
+    fake, server, admin, pat = started(tmp_path / "data")
+    try:
+        yield fake, admin, pat
     finally:
         server.stop()
         fake.close()
@@ -229,3 +258,61 @@ def test_nothing_is_looked_up_when_it_is_off(covers_server):
     assert cover(pat, "SMZ3").status_code == 200  # what is kept stays
     admin.patch("/api/settings", json={"cover_lookup": True})
     assert cover(pat, "Terraria").content == fake.images["terraria.png"]
+
+
+def wait_for(check, seconds=15.0):
+    deadline = time.time() + seconds
+    while not check():
+        assert time.time() < deadline, "gave up waiting"
+        time.sleep(0.2)
+
+
+def test_a_source_that_asks_to_slow_down_is_left_alone(fresh_covers):
+    """Wikipedia answers "Too many requests": it is not asked again until it says, the game does not count as having
+    no cover, and the background lookup finds it once the wait is over. Every request says who is asking."""
+    fake, admin, pat = fresh_covers
+    fake.pages["Hades"] = "hades.png"
+    hades = fake.picture("hades.png", (200, 60, 20))
+    fake.too_many = 1
+    assert cover(pat, "Hades").status_code == 404
+    assert cover(pat, "Hades").status_code == 404  # left alone: not asked again
+    assert fake.asked("gsrsearch=Hades video game") == 1
+    assert "Hades" not in pat.get("/api/covers/index").json()["covers"]  # not given up on
+    about = admin.get("/api/covers/about", params={"game": "Hades"}).json()
+    assert about["source"] is None
+    # an administrator's search says why it has nothing from Wikipedia now
+    found = admin.post("/api/covers/search", json={"query": "Hades"}).json()
+    assert found["results"] == [] and found["problems"][0].startswith("Wikipedia: not asked for another")
+    assert fake.asked("gsrsearch=Hades video game") == 1
+    wait_for(lambda: pat.get("/api/covers/index").json()["covers"].get("Hades"))
+    assert cover(pat, "Hades").content == hades
+    assert fake.asked("gsrsearch=Hades video game") == 2
+    assert fake.agents == {next(iter(fake.agents))} and "https://github.com/NiklaskoDev/ArchipelagoManagerDocker" in next(iter(fake.agents))
+
+
+def test_a_page_with_many_new_covers_does_not_wait_for_all(fresh_covers):
+    """The first few covers a page asks for are looked up while it waits; the others at once go to the background,
+    where Wikipedia is asked only every so often, so a long list cannot run into its limit."""
+    fake, admin, pat = fresh_covers
+    games = [f"Quest {n}" for n in range(14)]
+    for n, game in enumerate(games):
+        fake.pages[game] = f"quest{n}.png"
+        fake.picture(f"quest{n}.png", (n * 15, 90, 120))
+    started_at = time.time()
+    answers = [cover(pat, game).status_code for game in games]
+    assert time.time() - started_at < 10
+    assert answers == [200] * 10 + [404] * 4
+    assert fake.asked("/w/api.php") == 10  # the others wait for their turn
+    known = pat.get("/api/covers/index").json()["covers"]
+    assert all(known[g] for g in games[:10]) and not any(g in known for g in games[10:])
+
+
+def test_a_source_that_does_not_answer_is_left_alone_for_a_while(fresh_covers):
+    """Without an answer from Wikipedia, a few games count as failed (tried again within the hour); then it is left
+    alone for a while, and the other games wait for it instead of each failing (and filling the log)."""
+    fake, admin, pat = fresh_covers
+    fake.close()  # nothing answers there any more
+    about = lambda game: admin.get("/api/covers/about", params={"game": game}).json()["source"]  # noqa: E731
+    for game in ("Ori", "Celeste", "Hollow Knight", "Terraria"):
+        assert cover(pat, game).status_code == 404
+    assert [about(g) for g in ("Ori", "Celeste", "Hollow Knight", "Terraria")] == ["failed", "failed", "failed", None]

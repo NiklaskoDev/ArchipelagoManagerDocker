@@ -31,7 +31,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-from .. import __version__
+from .. import PROJECT_URL, __version__
 from ..core import db, settings as app_settings
 from ..core.config import CONFIG
 from . import tr
@@ -45,8 +45,7 @@ LANGUAGES = ("en", "de", "fr", "nl")
 MAX_ATTEMPTS = 3
 RECORD_SIZE = 4096  # one record holds the whole message: push services take at most 4096 bytes
 TTL = 24 * 3600  # a device that is off for longer does not get the message any more
-USER_AGENT = f"ArchipelagoManager/{__version__} (+https://github.com/NiklaskoDev/ArchipelagoManagerDocker)"
-PROJECT_URL = "https://github.com/NiklaskoDev/ArchipelagoManagerDocker"
+USER_AGENT = f"ArchipelagoManager/{__version__} (+{PROJECT_URL})"
 
 # A text of a message in the language of the device it goes to: language -> text
 Text = Callable[[str], str]

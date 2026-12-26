@@ -42,6 +42,11 @@ instead (each browser keeps the choice). Generate's game groups and the *Most pl
   serves it itself, so players' browsers never contact either site. A game with no cover shows its initials on a
   colour of its own. A game nothing was found for is tried again after a week, one whose lookup got no answer after an
   hour.
+- **How fast:** a page's first few new covers are looked up while it opens; the rest follow in the background, one
+  after the other. Wikipedia allows each client only a few hundred requests an hour, so it is asked for one game every
+  30 seconds (a long list fills in over an hour or so); SteamGridDB, asked with your own key, every 3 seconds. A site
+  that answers *Too many requests* is left alone for as long as it asks (otherwise 15 minutes, then longer), one that
+  does not answer for 10 minutes; the games wait for it rather than counting as not found, and the log says so once.
 - **SteamGridDB key** (optional, *Admin → Settings → Game covers*): sign in on steamgriddb.com, *Preferences → API*,
   and paste the key. SteamGridDB has box art for far more games than Wikipedia, also for romhacks and fan games. The
   key is kept like the Discord client secret: never shown again, and part of the backup zip. Changing it looks up all
