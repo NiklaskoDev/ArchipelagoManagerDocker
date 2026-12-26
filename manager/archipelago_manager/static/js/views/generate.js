@@ -37,6 +37,7 @@ export default async function render({ root, cleanup, isCurrent, query }) {
   function updateSelection() {
     setText(countLabel, t("{n} selected", { n: selected.size }));
     groupSyncs.forEach((sync) => sync());
+    drawPicked();
     const chosen = configs.filter((c) => selected.has(c.id));
     const missing = [...new Set(chosen.flatMap((c) => c.missing_games))];
     clear(missingHost).append(missingGamesPanel(missing.map((game) => ({
@@ -126,6 +127,32 @@ export default async function render({ root, cleanup, isCurrent, query }) {
     return group;
   }
   filter.oninput = drawRows;
+
+  // What is generated, next to the button: each chosen YAML with its players, game and owner, in the order of the list
+  // above (the groups there may be closed or far up), and a way to take it out again
+  const pickedHost = h("div", { class: "picked" });
+  function drawPicked() {
+    const chosen = byGame(configs.filter((c) => selected.has(c.id))).flatMap(([game, list]) => list.map((c) => [game, c]));
+    const players = chosen.reduce((n, [, c]) => n + Math.max(1, c.player_names.length), 0);
+    const leave = (c) => {
+      selected.delete(c.id);
+      if (boxes.has(c.id)) boxes.get(c.id).checked = false;
+      updateSelection();
+    };
+    clear(pickedHost).append(
+      h("div", { class: "row spread" }, h("h3", {}, t("Selected YAMLs")),
+        chosen.length ? h("span", { class: "muted small" }, plural(players, "{n} player", "{n} players")) : null),
+      chosen.length ? h("ul", { class: "picked-list" }, chosen.map(([game, c]) => h("li", {},
+        game === SEVERAL ? h("span", { class: "cover cover-sm cover-none cover-several", "aria-hidden": "true" }, h("span", {}, c.games.length))
+          : cover(game, "cover-sm"),
+        h("span", { class: "grow picked-text" },
+          h("span", { class: "slot-name" }, c.player_names.join(", ") || c.name),
+          h("span", { class: "muted small" }, [game === SEVERAL ? c.games.join(", ") : game, c.player_names.length ? c.name : null,
+            c.user_id !== me ? c.owner : null].filter(Boolean).join(" · "))),
+        h("button", { class: "btn ghost sm icon-only", type: "button", title: t("Remove"), "aria-label": t("Remove {name}", { name: c.name }),
+          onclick: () => leave(c) }, icon("x", 14)))))
+        : h("p", { class: "muted small", style: { margin: 0 } }, t("None yet: tick the YAMLs to generate with in the list above.")));
+  }
 
   // options -------------------------------------------------------------------------------------------------------------
   const name = h("input", { class: "input", placeholder: t("Optional, e.g. Friday run"), maxLength: 120, value: source?.name || "" });
@@ -246,7 +273,7 @@ export default async function render({ root, cleanup, isCurrent, query }) {
         h("div", { class: "stack tight" }, generation.race, generation.skipBalance, hostAfter),
         generation.plando,
         metaDetails, gameSettings?.node,
-        errorHost, h("div", { class: "row" }, submit)),
+        pickedHost, errorHost, h("div", { class: "row" }, submit)),
       h("div", { class: "section" }, h("div", { class: "section-head" }, h("h2", {}, t("Recent jobs"))), jobsHost));
     drawRows();
     updateSelection();

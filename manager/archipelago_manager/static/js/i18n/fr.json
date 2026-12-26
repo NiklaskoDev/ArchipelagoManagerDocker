@@ -819,6 +819,8 @@
   "Seeds created on archipelago.gg carry the options chosen there.": "Les seeds créées sur archipelago.gg emportent les options choisies là-bas.",
   "Seen {ago}": "Vu {ago}",
   "Select at least one YAML": "Sélectionnez au moins un YAML",
+  "Selected YAMLs": "YAML sélectionnés",
+  "None yet: tick the YAMLs to generate with in the list above.": "Aucun pour l'instant : cochez dans la liste ci-dessus les YAML à utiliser pour la génération.",
   "Send": "Envoyer",
   "Send a message when…": "Envoyer un message quand…",
   "Send a test message": "Envoyer un message de test",
