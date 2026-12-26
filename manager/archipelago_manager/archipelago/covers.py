@@ -8,15 +8,21 @@ gone. Cover art belongs to the games' publishers: it is not part of the manager,
 
 A game is looked up the first time a page asks for its cover, and the whole list in the background once the list of
 games is opened. A lookup that finds nothing is tried again after a week, one that got no answer after an hour.
+The sources are asked one request at a time and only so often: a page's first few covers are looked up while it waits,
+the rest one after the other in the background, Wikipedia's slowly (it allows each client only a few hundred requests
+an hour). A source that answers "Too many requests" is left alone as long as it says, one that stops answering for a
+while; the games wait for it instead of counting as not found.
 Names do not always match (Archipelago's own games have no cover, SMZ3 is two games), so an administrator can choose
 another picture from both sources, upload their own, or have none; a lookup leaves their choice alone.
 """
 from __future__ import annotations
 
+import email.utils
 import hashlib
 import json
 import logging
 import re
+import sys
 import threading
 import time
 import unicodedata
@@ -26,7 +32,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-from .. import __version__
+from .. import PROJECT_URL, __version__
 from ..core import db, settings as app_settings
 from ..core.config import CONFIG
 
@@ -39,7 +45,14 @@ PREVIEW_TTL = 3600  # the pictures an administrator picks from are kept this lon
 WIKIPEDIA_SIZE = 400  # the width of the pictures asked of Wikipedia
 # SteamGridDB's portrait sizes: Steam's library covers, the newer and the older one
 GRID_DIMENSIONS = "600x900,342x482,660x930"
-_USER_AGENT = f"archipelago-manager/{__version__} (self-hosted Archipelago server manager)"
+# How often each source is asked: so many lookups at once, then one every so many seconds
+PACE = {"steamgriddb": (10, 3.0), "wikipedia": (10, 30.0)}
+SLOW_DOWN = 15 * 60  # a source that asks to slow down without saying for how long is left alone this long, doubling
+LONGEST_WAIT = 6 * 3600  # and never longer than this, whatever it says
+DOWN_AFTER = 3  # answers it fails to give in a row before a source is left alone for a while
+DOWN_FOR = 10 * 60
+# Who is asking, with where to find out more, as Wikimedia asks of every client
+_USER_AGENT = f"ArchipelagoManager/{__version__} ({PROJECT_URL}) Python-urllib/{sys.version_info[0]}.{sys.version_info[1]}"
 # Where pictures may come from: the hosts the sources serve them from, and the sources' own hosts (the fakes in tests)
 _IMAGE_HOSTS = ("steamgriddb.com", "wikimedia.org", "wikipedia.org")
 _KINDS = ((b"\xff\xd8\xff", "image/jpeg", "jpg"), (b"\x89PNG\r\n\x1a\n", "image/png", "png"),
@@ -161,11 +174,123 @@ def _download(url: str) -> tuple[bytes, str, str]:
 
 
 # ----------------------------------------------------------------------------------------------------------------------
+# How often the sources are asked
+# ----------------------------------------------------------------------------------------------------------------------
+def retry_after(value: str | None) -> float | None:
+    """How long a Retry-After header says to wait, in seconds (it holds seconds or a date). None if it says nothing."""
+    value = (value or "").strip()
+    if not value:
+        return None
+    if value.isdigit():
+        seconds = float(value)
+    else:
+        try:
+            when = email.utils.parsedate_to_datetime(value)
+        except (TypeError, ValueError):
+            return None
+        seconds = when.timestamp() - time.time()
+    return min(LONGEST_WAIT, max(1.0, seconds))
+
+
+def _span(seconds: float) -> str:
+    if seconds < 120:
+        return f"{round(seconds)} seconds"
+    return f"{round(seconds / 60)} minutes" if seconds < 7200 else f"{seconds / 3600:.1f} hours"
+
+
+def _too_many(e: BaseException) -> bool:
+    return isinstance(e, urllib.error.HTTPError) and e.code == 429
+
+
+def _no_answer(e: BaseException) -> bool:
+    """A source that is down or out of reach, unlike one that answers with an error of its own (a key it refuses)."""
+    if isinstance(e, urllib.error.HTTPError):
+        return e.code >= 500
+    return isinstance(e, OSError)  # no connection, no name, a timeout
+
+
+class _Source:
+    """A place covers come from: a few lookups at once, then one every few seconds (a bucket that fills up again), one
+    request at a time, and none while it asked to be left alone or does not answer."""
+
+    def __init__(self, name: str, label: str) -> None:
+        self.name, self.label = name, label
+        self.burst, self.every = PACE[name]
+        self.tokens, self.filled = float(self.burst), time.monotonic()
+        self.until = 0.0  # left alone until then (time.time())
+        self.slowed = self.failures = 0  # in a row
+        self.lock = threading.Lock()
+        self.turn = threading.Lock()  # one request at a time, as Wikimedia asks of its clients
+
+    def _fill(self) -> None:
+        now = time.monotonic()
+        self.tokens = min(float(self.burst), self.tokens + (now - self.filled) / self.every)
+        self.filled = now
+
+    def left_alone(self) -> float:
+        """Seconds until it may be asked again, after it asked to be left alone or stopped answering."""
+        return max(0.0, self.until - time.time())
+
+    def wait(self) -> float:
+        """Seconds until a lookup may ask it."""
+        with self.lock:
+            self._fill()
+            return max(self.left_alone(), 0.0 if self.tokens >= 1 else (1 - self.tokens) * self.every)
+
+    def take(self) -> bool:
+        """Whether a lookup may ask it now; if so, the lookup counts."""
+        with self.lock:
+            self._fill()
+            if self.left_alone() or self.tokens < 1:
+                return False
+            self.tokens -= 1
+            return True
+
+    def answered(self) -> None:
+        with self.lock:
+            self.slowed = self.failures = 0
+
+    def slow_down(self, error: urllib.error.HTTPError) -> None:
+        """It answered "Too many requests": left alone as long as it says, or for a while that doubles each time."""
+        with self.lock:
+            wait = retry_after(error.headers.get("Retry-After") if error.headers else None)
+            if wait is None:
+                wait = min(LONGEST_WAIT, SLOW_DOWN * 2 ** self.slowed)
+            self.slowed += 1
+            self.until = time.time() + wait
+        log.warning("%s asks to slow down (%s): covers are looked up there again in %s", self.label, error.reason,
+                    _span(wait))
+
+    def failed(self, reason: object) -> None:
+        """It did not answer: a few times in a row, and it is left alone for a while instead of each game failing."""
+        with self.lock:
+            self.failures += 1
+            down = self.failures >= DOWN_AFTER
+            if down:
+                self.failures = 0
+                self.until = time.time() + DOWN_FOR
+        if down:
+            log.warning("%s does not answer (%s): covers are looked up there again in %s", self.label, reason,
+                        _span(DOWN_FOR))
+
+
+_SOURCES = {"steamgriddb": _Source("steamgriddb", "SteamGridDB"), "wikipedia": _Source("wikipedia", "Wikipedia")}
+
+
+class _Later(Exception):
+    """A source the lookup needs may not be asked now: the game is looked up when it may (in `wait` seconds). `tried`:
+    the sources already asked about it, and whether they answered."""
+
+    def __init__(self, wait: float, tried: dict[str, bool]) -> None:
+        super().__init__(wait)
+        self.wait, self.tried = wait, tried
+
+
+# ----------------------------------------------------------------------------------------------------------------------
 # The covers kept
 # ----------------------------------------------------------------------------------------------------------------------
 _locks: dict[str, threading.Lock] = {}
 _locks_lock = threading.Lock()
-_lookups = threading.Semaphore(3)  # lookups at the same time: a page opens many covers at once
 
 
 def _lock(game: str) -> threading.Lock:
@@ -216,33 +341,60 @@ def _due(row: Any) -> bool:
 
 
 def lookup(game: str) -> Any:
-    """A game's cover, looked up first if it has none yet (or it is time to try again) and lookups are on."""
+    """A game's cover, looked up first if it has none yet (or it is time to try again) and lookups are on: now, if its
+    sources may be asked now, otherwise in the background (the page shows the initials until then)."""
     row = _row(game)
     if not _due(row) or not app_settings.get_setting("cover_lookup"):
         return row
-    with _lock(game), _lookups:
+    try:
+        return _look_up(game)
+    except _Later as later:
+        _queue_up([game], first=True, tried=later.tried)
+        return _row(game)
+
+
+def _look_up(game: str, tried: dict[str, bool] | None = None) -> Any:
+    """Looks a game up. Raises _Later when a source it needs may not be asked now."""
+    with _lock(game):
         row = _row(game)  # another request may have looked it up meanwhile
         if not _due(row):
             return row
+        tried = dict(tried or {})
         key = app_settings.get_setting("steamgriddb_key")
         term = search_term(game)
-        answered = False
         # SteamGridDB first, with a key; Wikipedia when it has nothing, or does not answer (or takes the key no more)
-        for find in ([lambda: steamgriddb(term, key)] if key else []) + [lambda: wikipedia(term)]:
-            try:
-                found = find()
-                answered = True
-            except _TROUBLE as e:
-                log.info("Looking up the cover of %s: %s", game, getattr(e, "reason", e))
+        steps = ([("steamgriddb", lambda: steamgriddb(term, key))] if key else []) + [("wikipedia", lambda: wikipedia(term))]
+        for name, find in steps:
+            source = _SOURCES[name]
+            if name in tried:
                 continue
-            for cover in found:
+            if not source.take():
+                raise _Later(source.wait(), tried)
+            with source.turn:
                 try:
-                    data, mime, ext = _download(cover["url"])
-                except _TROUBLE:
+                    found = find()
+                except _TROUBLE as e:
+                    if _too_many(e):
+                        source.slow_down(e)
+                        raise _Later(source.wait(), tried) from None
+                    if _no_answer(e):
+                        source.failed(getattr(e, "reason", e))
+                    log.info("Looking up the cover of %s: %s", game, getattr(e, "reason", e))
+                    tried[name] = False
                     continue
-                return _store(game, cover["source"], data=data, ext=ext, mime=mime, title=cover["title"],
-                              page_url=cover["page_url"])
-        return _store(game, "missing" if answered else "failed")
+                source.answered()
+                tried[name] = True
+                for cover in found:
+                    try:
+                        data, mime, ext = _download(cover["url"])
+                    except _TROUBLE as e:
+                        if _too_many(e):  # found, but not fetched: asked again
+                            source.slow_down(e)
+                            raise _Later(source.wait(), {k: v for k, v in tried.items() if k != name}) from None
+                        continue
+                    return _store(game, cover["source"], data=data, ext=ext, mime=mime, title=cover["title"],
+                                  page_url=cover["page_url"])
+        return _store(game, "missing" if any(tried.values()) else "failed")
 
 
 def picture(game: str) -> tuple[Path, str, int] | None:
@@ -269,32 +421,60 @@ def about(game: str) -> dict:
             "version": version(row) if row and row["file"] else 0}
 
 
-_warming = threading.Lock()
+# The games to look up in the background, in order, each with the sources already asked about it (_Later.tried)
+_queue: dict[str, dict[str, bool]] = {}
+_queued = threading.Condition()
+_worker: threading.Thread | None = None
+
+
+def _queue_up(games: list[str], *, first: bool = False, tried: dict[str, bool] | None = None) -> None:
+    """Hands games to the background lookups: at the end, or first (those a page waits for)."""
+    global _worker
+    with _queued:
+        if first:
+            ahead = {g: tried if tried is not None else _queue.get(g, {}) for g in games}
+            rest = [(g, t) for g, t in _queue.items() if g not in ahead]
+            _queue.clear()
+            _queue.update(ahead)
+            _queue.update(rest)
+        else:
+            for game in games:
+                _queue.setdefault(game, {})
+        _queued.notify()
+        if _worker is None or not _worker.is_alive():
+            _worker = threading.Thread(target=_work, name="covers", daemon=True)
+            _worker.start()
+
+
+def _work() -> None:
+    """Looks up the games handed over, one after the other, each when its sources may be asked."""
+    while True:
+        with _queued:
+            while not _queue:
+                _queued.wait()
+            game = next(iter(_queue))
+            tried = _queue.pop(game)
+        if not app_settings.get_setting("cover_lookup"):
+            with _queued:
+                _queue.clear()
+            continue
+        try:
+            _look_up(game, tried)
+        except _Later as later:
+            _queue_up([game], first=True, tried=later.tried)
+            time.sleep(min(max(later.wait, 0.5), 300))  # then the same game again
+        except Exception:  # noqa: BLE001 - a background task: one game must not stop the others
+            log.exception("Looking up the cover of %s failed", game)
 
 
 def warm(games: list[str]) -> None:
-    """Looks up every game that has no cover yet, one after the other in the background, so the list of games shows
-    them all the next time."""
-    if not app_settings.get_setting("cover_lookup") or not _warming.acquire(blocking=False):
+    """Looks up every game that has no cover yet in the background, so the list of games shows them the next time."""
+    if not app_settings.get_setting("cover_lookup"):
         return
     known = {r["game"]: r for r in db.query("SELECT * FROM game_covers")}
     due = [g for g in games if _due(known.get(g))]
-
-    def run() -> None:
-        try:
-            for game in due:
-                if not app_settings.get_setting("cover_lookup"):
-                    break
-                lookup(game)
-        except Exception:  # noqa: BLE001 - a background task: it must not die silently with the lock held
-            log.exception("Looking up covers failed")
-        finally:
-            _warming.release()
-
     if due:
-        threading.Thread(target=run, name="covers", daemon=True).start()
-    else:
-        _warming.release()
+        _queue_up(due)
 
 
 def forget_found() -> int:
@@ -302,6 +482,9 @@ def forget_found() -> int:
     SteamGridDB key changes, or an administrator asks."""
     rows = db.query("SELECT game, file FROM game_covers WHERE chosen = 0")
     db.execute("DELETE FROM game_covers WHERE chosen = 0")
+    with _queued:  # the games waiting in the background ask the sources afresh too
+        for game in _queue:
+            _queue[game] = {}
     for row in rows:
         if row["file"]:
             (CONFIG.covers_dir / row["file"]).unlink(missing_ok=True)
@@ -340,23 +523,37 @@ def search(term: str) -> dict:
     _drop_old_previews()
     key = app_settings.get_setting("steamgriddb_key")
     found, problems = [], []
-    for name, find in (("SteamGridDB", (lambda: steamgriddb(term, key, games=3, per_game=4, exact=False)) if key else None),
-                       ("Wikipedia", lambda: wikipedia(term, limit=6, exact=False))):
+    # asked now, as an administrator waits for it: not counted against the pace, but never while a source asked to wait
+    for name, find in (("steamgriddb", (lambda: steamgriddb(term, key, games=3, per_game=4, exact=False)) if key else None),
+                       ("wikipedia", lambda: wikipedia(term, limit=6, exact=False))):
+        source = _SOURCES[name]
         if find is None:
             continue
+        if wait := source.left_alone():
+            problems.append(f"{source.label}: not asked for another {_span(wait)} (it asked to slow down, or did not answer)")
+            continue
         try:
-            found += find()
+            with source.turn:
+                found += find()
         except _TROUBLE as e:
-            problems.append(f"{name}: {getattr(e, 'reason', e)}")
+            if _too_many(e):
+                source.slow_down(e)
+            problems.append(f"{source.label}: {getattr(e, 'reason', e)}")
     results = []
     for cover in found:
         pid = hashlib.sha1(cover["url"].encode()).hexdigest()[:24]
         with _previews_lock:
             known = _previews.get(pid)
         if known is None:
+            source = _SOURCES[cover["source"]]
+            if source.left_alone():
+                continue
             try:
-                data, mime, ext = _download(cover["url"])
-            except _TROUBLE:
+                with source.turn:
+                    data, mime, ext = _download(cover["url"])
+            except _TROUBLE as e:
+                if _too_many(e):
+                    source.slow_down(e)
                 continue
             path = _preview_dir() / f"{pid}.{ext}"
             path.write_bytes(data)
